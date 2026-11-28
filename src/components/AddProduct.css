@@ -1,0 +1,206 @@
+/* Add and Edit Product page */
+
+.add-product-page .my-products-container {
+  max-width: 1100px;
+}
+
+.add-product-page .my-products-header h1 {
+  font-size: 38px;
+}
+
+.add-product-page .my-products-header p {
+  font-size: 17px;
+}
+
+.add-product-page .my-products-back {
+  font-size: 17px;
+}
+
+/* Product form */
+
+.add-product-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: none;
+}
+
+/* Form sections */
+
+.add-product-section {
+  padding: 30px 32px;
+  border: 1px solid #d4e5cd;
+  border-radius: 14px;
+  background: #fffefa;
+  box-shadow: 0 4px 16px rgba(36, 69, 43, 0.05);
+}
+
+.add-product-section h2 {
+  margin: 0 0 24px;
+  color: #18482f;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+  line-height: 1.3;
+}
+
+.add-product-section > p {
+  margin: 0 0 20px;
+  color: #526852;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* Form layout */
+
+.add-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.add-product-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.add-product-field--full {
+  grid-column: 1 / -1;
+}
+
+/* Form labels */
+
+.add-product-field label {
+  color: #24452b;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Form inputs */
+
+.add-product-field input,
+.add-product-field select,
+.add-product-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 15px;
+  border: 1px solid #b9cdb2;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #173e26;
+  font: inherit;
+  font-size: 16px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.add-product-field input::placeholder,
+.add-product-field textarea::placeholder {
+  color: #819080;
+}
+
+.add-product-field input:focus,
+.add-product-field select:focus,
+.add-product-field textarea:focus {
+  border-color: #287a35;
+  box-shadow: 0 0 0 3px rgba(40, 122, 53, 0.12);
+}
+
+.add-product-field textarea {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.add-product-field select {
+  cursor: pointer;
+}
+
+/* Form action buttons */
+
+.add-product-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 20px;
+}
+
+.add-product-cancel,
+.add-product-submit {
+  min-height: 48px;
+  padding: 13px 24px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.add-product-cancel {
+  border: 1px solid #a4b79a;
+  background: #fffefa;
+  color: #18482f;
+}
+
+.add-product-cancel:hover:not(:disabled) {
+  background: #dfe9d5;
+}
+
+.add-product-submit {
+  border: 1px solid #18482f;
+  background: #18482f;
+  color: #ffffff;
+}
+
+.add-product-submit:hover:not(:disabled) {
+  background: #286044;
+}
+
+.add-product-cancel:disabled,
+.add-product-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Responsive layout */
+
+@media (max-width: 650px) {
+  .add-product-page .my-products-header h1 {
+    font-size: 30px;
+  }
+
+  .add-product-form {
+    gap: 18px;
+  }
+
+  .add-product-section {
+    padding: 22px 18px;
+  }
+
+  .add-product-section h2 {
+    font-size: 24px;
+  }
+
+  .add-product-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .add-product-field--full {
+    grid-column: auto;
+  }
+
+  .add-product-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .add-product-actions button {
+    width: 100%;
+  }
+}
