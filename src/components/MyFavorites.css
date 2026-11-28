@@ -308,7 +308,31 @@
 }
 
 .rk-mf-unavailable {
-  color: #89501f;
+  color: #596052;
+}
+
+.rk-mf-status {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rk-mf-status--expired {
+  background: #f8d1cc;
+  color: #a52d24;
+}
+
+.rk-mf-status--upcoming {
+  background: #ffeab0;
+  color: #805500;
+}
+
+.rk-mf-status--out-of-stock {
+  background: #e5e7e2;
+  color: #596052;
 }
 
 
@@ -374,9 +398,15 @@
   cursor: pointer;
 }
 
-.rk-mf-details:hover {
+.rk-mf-details:hover:not(:disabled) {
   color: #258c3e;
   border-bottom-color: #258c3e;
+}
+
+.rk-mf-details:disabled {
+  color: #767d73;
+  border-bottom-color: transparent;
+  cursor: not-allowed;
 }
 
 

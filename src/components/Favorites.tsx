@@ -11,6 +11,8 @@ type FavoriteProduct = {
   unit: string
   quality: string | null
   available_quantity: string | number
+  available_from: string
+  available_until: string
   categories?: {
     name: string
   } | null

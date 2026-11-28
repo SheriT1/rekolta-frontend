@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from 'react'
 import { useFavorites, FavoriteButton } from './Favorites'
 import './MyFavorites.css'
@@ -240,6 +239,31 @@ export default function MyFavorites({
                     product.available_quantity
                   )
 
+                  const today = new Date().toISOString().slice(0, 10)
+                  const availableFrom = product.available_from.slice(0, 10)
+                  const availableUntil = product.available_until.slice(0, 10)
+
+                  const isExpired = availableUntil < today
+                  const isUpcoming = availableFrom > today
+                  const isOutOfStock = quantity <= 0
+
+                  const isUnavailable =
+                    isExpired || isUpcoming || isOutOfStock
+
+                  const availabilityStatus = isExpired
+                    ? 'Expired'
+                    : isUpcoming
+                      ? 'Upcoming'
+                      : isOutOfStock
+                        ? 'Out of stock'
+                        : null
+
+                  const statusClass = isExpired
+                    ? 'expired'
+                    : isUpcoming
+                      ? 'upcoming'
+                      : 'out-of-stock'
+
                   return (
                     <article
                       key={product.id}
@@ -271,6 +295,14 @@ export default function MyFavorites({
 
                         <h3>{product.name}</h3>
 
+                        {availabilityStatus && (
+                          <span
+                            className={`rk-mf-status rk-mf-status--${statusClass}`}
+                          >
+                            {availabilityStatus}
+                          </span>
+                        )}
+
                         <p className="rk-mf-producer">
                           {product.producer_profiles
                             ?.business_name ?? 'Local farm'}
@@ -282,14 +314,18 @@ export default function MyFavorites({
 
                         <p
                           className={`rk-mf-availability ${
-                            quantity <= 0
+                            isUnavailable
                               ? 'rk-mf-unavailable'
                               : ''
                           }`}
                         >
-                          {quantity > 0
-                            ? `${quantity} ${product.unit} available`
-                            : 'Currently unavailable'}
+                          {isExpired
+                            ? `Availability ended: ${availableUntil.split('-').reverse().join('/')}`
+                            : isUpcoming
+                              ? `Available from: ${availableFrom.split('-').reverse().join('/')}`
+                              : isOutOfStock
+                                ? 'Currently unavailable'
+                                : `${quantity} ${product.unit} available`}
                         </p>
                       </div>
 
@@ -309,12 +345,18 @@ export default function MyFavorites({
                         <button
                           type="button"
                           className="rk-mf-details"
+                          disabled={isUnavailable}
                           onClick={() =>
                             onViewDetails(product.id)
                           }
                         >
-                          View Details
-                          <span aria-hidden="true">→</span>
+                          {isUnavailable
+                            ? 'Unavailable'
+                            : 'View Details'}
+
+                          {!isUnavailable && (
+                            <span aria-hidden="true">→</span>
+                          )}
                         </button>
                       </div>
                     </article>
