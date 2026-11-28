@@ -135,19 +135,48 @@
 }
 
 /* Product status */
+/* Product status */
 .my-products-status {
   flex-shrink: 0;
-  padding: 5px 10px;
+  padding: 5px 12px;
   border-radius: 20px;
-  background: #c8dfbb;
-  color: #216832;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
-.my-products-status--inactive {
-  background: #e9e5dc;
-  color: #796b55;
+.my-products-status--expired {
+  background: #f8d1cc;
+  color: #a52d24;
+}
+
+.my-products-status--upcoming {
+  background: #ffeab0;
+  color: #805500;
+}
+
+.my-products-status--out-of-stock {
+  background: #e5e7e2;
+  color: #596052;
+}
+
+.my-products-availability-date {
+  margin: 0 0 12px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: #eef3e7;
+  color: #344f3c;
+  font-size: 14px;
+}
+
+.my-products-availability-expired {
+  background: #fbe8e3;
+  color: #a52d24;
+  font-weight: 600;
+}
+
+.my-products-page .my-products-stock-unavailable {
+  background: #9a9f95;
 }
 
 .my-products-description {

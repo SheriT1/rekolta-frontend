@@ -247,6 +247,42 @@ export default function MyProducts({ onBack }: MyProductsProps) {
                 product.available_quantity ??
                 0
 
+                const today = new Date().toISOString().slice(0, 10)
+
+                 const availableFrom = (
+                 product.available_from ??
+                product.availableFrom ??
+                 ''
+                ).slice(0, 10)
+
+                const availableUntil = (
+                product.available_until ??
+                 product.availableUntil ??
+                 ''
+                ).slice(0, 10)
+
+                const isExpired =
+              availableUntil !== '' && availableUntil < today
+
+                 const isUpcoming =
+                 availableFrom !== '' && availableFrom > today
+
+                const isOutOfStock = Number(availableQuantity) <= 0
+
+                const availabilityStatus = isExpired
+                 ? 'Expired'
+                : isUpcoming
+                  ? 'Upcoming'
+                  : isOutOfStock
+                ? 'Out of stock'
+                : null
+
+                const statusClass = isExpired
+                 ? 'expired'
+                : isUpcoming
+                 ? 'upcoming'
+                : 'out-of-stock'
+
               const coverImage =
                 product.product_images?.find(
                   (image) => image.is_cover
@@ -259,10 +295,18 @@ export default function MyProducts({ onBack }: MyProductsProps) {
                 >
                   <div className="rk-market-card-top">
                     <div className="rk-market-card-heading">
-                      <span className="rk-market-category">
-                        {product.categories?.name ?? 'Farm Product'}
-                      </span>
-                    </div>
+                 <span className="rk-market-category">
+                {product.categories?.name ?? 'Farm Product'}
+                </span>
+
+                {availabilityStatus && (
+                 <span
+                   className={`my-products-status my-products-status--${statusClass}`}
+                 >
+                  {availabilityStatus}
+                </span>
+                )}
+                </div>
 
                     <div className="rk-market-photo">
                       {coverImage ? (
@@ -304,12 +348,35 @@ export default function MyProducts({ onBack }: MyProductsProps) {
                         {product.description}
                       </p>
                     )}
+<div className="rk-market-availability">
+  <span
+    className={`rk-market-stock-dot ${
+      availabilityStatus ? 'my-products-stock-unavailable' : ''
+    }`}
+  />
 
-                    <div className="rk-market-availability">
-                      <span className="rk-market-stock-dot" />
+  {availableQuantity} {product.unit}
+  {availabilityStatus ? ' in stock' : ' available'}
+</div>
 
-                      {availableQuantity} {product.unit} available
-                    </div>
+{availableUntil && (
+  <p
+    className={`my-products-availability-date ${
+      isExpired ? 'my-products-availability-expired' : ''
+    }`}
+  >
+    {isExpired
+      ? 'Expired on: '
+      : isUpcoming
+        ? 'Available from: '
+        : 'Available until: '}
+
+    {(isUpcoming && !isExpired
+      ? availableFrom
+      : availableUntil
+    ).split('-').reverse().join('/')}
+  </p>
+)}
 
                     <div className="rk-market-card-footer">
                       <div className="rk-market-price">
