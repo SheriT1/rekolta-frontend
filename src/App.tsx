@@ -6,6 +6,7 @@ import ProductDetails from './components/ProductDetails'
 import Auth from './components/Auth'
 import MyProducts from './components/MyProducts'
 import MyOrders from './components/MyOrders'
+import type { RestaurantOrderFilter } from './components/MyOrders'
 import IncomingOrders from './components/IncomingOrders'
 import MyFavorites from './components/MyFavorites'
 import EditProfile from './components/EditProfile'
@@ -43,6 +44,8 @@ function App() {
   const [logoutError, setLogoutError] = useState('')
 
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('all')
+  const [restaurantOrderFilter, setRestaurantOrderFilter] =
+  useState<RestaurantOrderFilter>('ALL')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -89,6 +92,7 @@ function App() {
 
       setCurrentUser(null)
       setOrderFilter('all')
+      setRestaurantOrderFilter('ALL')
       setPage('auth')
     } catch (error) {
       setLogoutError(
@@ -208,11 +212,12 @@ function App() {
           }}
           onManageProducts={handleManageProducts}
           onBrowseProducts={handleBrowseProducts}
-          onViewAllRequests={() => {
-            if (currentUser?.role === 'RESTAURANT') {
-              setPage('my-orders')
-            }
-          }}
+          onViewAllRequests={(filter: RestaurantOrderFilter = 'ALL') => {
+           if (currentUser?.role === 'RESTAURANT') {
+          setRestaurantOrderFilter(filter)
+          setPage('my-orders')
+           }
+            }}
           onViewIncomingOrders={handleViewIncomingOrders}
           onViewFavorites={() => {
             if (currentUser?.role === 'RESTAURANT') {
@@ -244,9 +249,10 @@ function App() {
       {page === 'my-orders' &&
         currentUser?.role === 'RESTAURANT' && (
           <MyOrders
-            onBack={() => setPage('dashboard')}
-            onBrowseProducts={handleBrowseProducts}
-          />
+        initialFilter={restaurantOrderFilter}
+        onBack={() => setPage('dashboard')}
+        onBrowseProducts={handleBrowseProducts}
+        />
         )}
 
       {/* Producer: Incoming Orders */}

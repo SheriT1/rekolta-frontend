@@ -38,7 +38,13 @@ type FulfilmentArrangement = {
   status: FulfilmentStatus
 }
 
-type OrderFilter = 'ALL' | OrderStatus
+export type RestaurantOrderFilter =
+  | 'ALL'
+  | OrderStatus
+  | 'ACTIVE'
+  | 'CLOSED'
+
+type OrderFilter = RestaurantOrderFilter
 
 type RestaurantRequest = {
   id: string
@@ -56,6 +62,7 @@ type ApiRecord = Record<string, unknown>
 type MyOrdersProps = {
   onBack: () => void
   onBrowseProducts: () => void
+  initialFilter?: RestaurantOrderFilter
 }
 
 const API_URL = `http://${window.location.hostname}:3000`
@@ -279,6 +286,7 @@ function formatDate(value?: string): string {
 export default function MyOrders({
   onBack,
   onBrowseProducts,
+  initialFilter = 'ALL',
 }: MyOrdersProps) {
   const [requests, setRequests] = useState<
     RestaurantRequest[]
@@ -317,7 +325,8 @@ export default function MyOrders({
   const [arrangementError, setArrangementError] =
     useState('')
 
-  const [filter, setFilter] = useState<OrderFilter>('ALL')
+ const [filter, setFilter] =
+  useState<OrderFilter>(initialFilter)
   const [search, setSearch] = useState('')
 
   const cancellingRef = useRef(false)
@@ -605,6 +614,17 @@ export default function MyOrders({
   const counts = useMemo(
     () => ({
       ALL: requests.length,
+      ACTIVE: requests.filter(
+    request =>
+    request.status === 'ACCEPTED' ||
+    request.status === 'ARRANGED'
+        ).length,
+
+    CLOSED: requests.filter(
+    request =>
+    request.status === 'REJECTED' ||
+    request.status === 'CANCELLED'
+    ).length,
       SUBMITTED: requests.filter(
         request => request.status === 'SUBMITTED'
       ).length,
@@ -628,7 +648,12 @@ export default function MyOrders({
 
     return requests.filter(request => {
       const matchesStatus =
-        filter === 'ALL' || request.status === filter
+      filter === 'ALL' ||
+        request.status === filter ||
+       (filter === 'ACTIVE' &&
+        ['ACCEPTED', 'ARRANGED'].includes(request.status)) ||
+        (filter === 'CLOSED' &&
+        ['REJECTED', 'CANCELLED'].includes(request.status))
 
       const matchesSearch =
         request.productName.toLowerCase().includes(query) ||
@@ -708,13 +733,17 @@ export default function MyOrders({
 
       <section className="my-orders-requests-card my-orders-card">
         <div className="my-orders-requests-header">
-          <h2>
+            <h2>
             {filter === 'ALL'
-              ? 'All Purchase Requests'
-              : `${filters.find(
-                  item => item.key === filter
-                )?.label} Requests`}
-          </h2>
+            ? 'All Purchase Requests'
+            : filter === 'ACTIVE'
+            ? 'Active Orders'
+            : filter === 'CLOSED'
+             ? 'Closed Requests'
+             : `${filters.find(
+            item => item.key === filter
+           )?.label} Requests`}
+            </h2>
 
           {!loading && !error && (
             <span>

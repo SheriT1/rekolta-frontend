@@ -3,6 +3,7 @@ import type { SubmitEventHandler } from 'react'
 import ProducerDashboard from './ProducerDashboard'
 import RestaurantDashboard from './RestaurantDashboard'
 import AdminDashboard from './AdminDashboard'
+import type { RestaurantOrderFilter } from './MyOrders'
 
 type AuthMode = 'login' | 'register'
 type UserRole = 'PRODUCER' | 'RESTAURANT' | 'ADMIN'
@@ -21,7 +22,7 @@ type AuthProps = {
   onLogin: (user: AuthUser) => void
   onManageProducts: () => void
   onBrowseProducts: () => void
-  onViewAllRequests: () => void
+  onViewAllRequests: (filter?: RestaurantOrderFilter) => void
   onViewIncomingOrders: (filter?: 'all' | 'SUBMITTED' | 'COMPLETED') => void
   onViewFavorites: () => void
   onEditProfile: () => void
