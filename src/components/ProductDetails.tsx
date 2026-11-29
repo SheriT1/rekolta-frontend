@@ -27,6 +27,7 @@ type Product = {
   producer_profiles?: {
     business_name: string
     city: string | null
+    description: string | null
   } | null
 }
 
@@ -419,31 +420,33 @@ async function handleSubmitRequest() {
                 </p>
               )}
             </div>
+                    <aside className="rk-detail-producer">
+                    <div
+                        className="rk-detail-producer-landscape"
+                        role="img"
+                        aria-label="Green agricultural fields"
+                    />
 
-            <aside className="rk-detail-producer">
-              <div
-                className="rk-detail-producer-landscape"
-                role="img"
-                aria-label="Green agricultural fields"
-              />
+                    <div className="rk-detail-producer-content">
+                        <h2>About the Producer</h2>
 
-              <div className="rk-detail-producer-content">
-                <h2>About the Producer</h2>
+                        <h3>
+                        {product.producer_profiles?.business_name ??
+                            'Local Producer'}
+                        </h3>
 
-                <h3>
-                  {product.producer_profiles?.business_name ??
-                    'Local Producer'}
-                </h3>
+                        <p className="rk-detail-location">
+                        <span aria-hidden="true">●</span>
+                        {product.producer_profiles?.city || 'Bulgaria'}
+                        </p>
 
-                <p className="rk-detail-location">
-                  <span aria-hidden="true">●</span>
-                  {product.producer_profiles?.city || 'Bulgaria'}
-                </p>
-
-               
-
-              </div>
-            </aside>
+                        {product.producer_profiles?.description?.trim() && (
+                        <p className="rk-detail-producer-description">
+                            {product.producer_profiles.description}
+                        </p>
+                        )}
+                    </div>
+                    </aside>
           </div>
         )}
       </div>
