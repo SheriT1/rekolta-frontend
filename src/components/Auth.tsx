@@ -1,9 +1,11 @@
+
 import { useState } from 'react'
 import type { SubmitEventHandler } from 'react'
 import ProducerDashboard from './ProducerDashboard'
 import RestaurantDashboard from './RestaurantDashboard'
 import AdminDashboard from './AdminDashboard'
 import type { RestaurantOrderFilter } from './MyOrders'
+import './Auth.css'
 
 type AuthMode = 'login' | 'register'
 type UserRole = 'PRODUCER' | 'RESTAURANT' | 'ADMIN'
@@ -28,6 +30,52 @@ type AuthProps = {
   onEditProfile: () => void
 }
 
+function RoleIcon({ role }: { role: 'PRODUCER' | 'RESTAURANT' }) {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {role === 'PRODUCER' ? (
+        <>
+          <path d="M24 42V25" />
+          <path d="M24 29C7 29 4 17 4 8c13 0 20 8 20 21Z" />
+          <path d="M24 29C41 29 44 17 44 8c-13 0-20 8-20 21Z" />
+          <path d="M12 16l12 13 12-13" />
+        </>
+      ) : (
+        <>
+          <path d="M12 30a10 10 0 1 1 4-19 9 9 0 0 1 16 0 10 10 0 1 1 4 19v12H12Z" />
+          <path d="M12 35h24" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function PasswordIcon({ visible }: { visible: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {visible && <path d="M3 3l18 18" />}
+    </svg>
+  )
+}
+
 export default function Auth({
   currentUser,
   onLogin,
@@ -39,19 +87,23 @@ export default function Auth({
   onEditProfile,
 }: AuthProps) {
   const [mode, setMode] = useState<AuthMode>('login')
-  const [role, setRole] = useState<UserRole>('PRODUCER')
+  const [role, setRole] = useState<'PRODUCER' | 'RESTAURANT'>('PRODUCER')
 
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordError, setPasswordError] = useState('')
 
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+
   const [serverError, setServerError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
-  // Switch between Login and Registration.
+  const isRegister = mode === 'register'
+
   const changeMode = (newMode: AuthMode) => {
-    if (isLoading) return
+    if (isLoading || newMode === mode) return
 
     setMode(newMode)
     setPassword('')
@@ -59,6 +111,8 @@ export default function Auth({
     setPasswordError('')
     setServerError('')
     setSuccessMessage('')
+    setShowPassword(false)
+    setShowConfirmPassword(false)
   }
 
   // Send Login or Registration data to NestJS.
@@ -166,10 +220,12 @@ export default function Auth({
         )
       }
 
-      setSuccessMessage('Account created successfully!')
+      setSuccessMessage('Account created successfully! You can now log in.')
       form.reset()
       setPassword('')
       setConfirmPassword('')
+      setShowPassword(false)
+      setShowConfirmPassword(false)
     } catch (error) {
       setServerError(
         error instanceof Error
@@ -181,25 +237,17 @@ export default function Auth({
     }
   }
 
-  return (
-    <main className="auth-page">
-      <section
-        className={
-        currentUser?.role === 'ADMIN'
-        ? 'auth-card auth-card--admin'
-        : currentUser
-        ? 'auth-card auth-card--producer'
-        : 'auth-card'
-}
-      >
-        {!currentUser && (
-          <>
-            <h1>Rekolta</h1>
-            <p>Connecting local producers and restaurants</p>
-          </>
-        )}
-
-        {currentUser ? (
+  // Existing authenticated dashboards.
+  if (currentUser) {
+    return (
+      <main className="auth-page">
+        <section
+          className={
+            currentUser.role === 'ADMIN'
+              ? 'auth-card auth-card--admin'
+              : 'auth-card auth-card--producer'
+          }
+        >
           <div className="auth-account">
             {currentUser.role === 'PRODUCER' ? (
               <ProducerDashboard
@@ -214,70 +262,128 @@ export default function Auth({
                 onBrowseProducts={onBrowseProducts}
                 onViewAllRequests={onViewAllRequests}
                 onViewFavorites={onViewFavorites}
-                 onEditProfile={onEditProfile}
+                onEditProfile={onEditProfile}
               />
             ) : (
               <AdminDashboard fullName={currentUser.fullName} />
             )}
           </div>
-        ) : (
-          <>
-            {/* Switch between login and registration forms. */}
-            <div className="auth-tabs">
-              <button
-                type="button"
-                className={mode === 'login' ? 'active' : ''}
-                onClick={() => changeMode('login')}
-                aria-pressed={mode === 'login'}
-                disabled={isLoading}
-              >
-                Log In
-              </button>
+        </section>
+      </main>
+    )
+  }
 
-              <button
-                type="button"
-                className={mode === 'register' ? 'active' : ''}
-                onClick={() => changeMode('register')}
-                aria-pressed={mode === 'register'}
-                disabled={isLoading}
-              >
-                Sign Up
-              </button>
-            </div>
+  return (
+    <main className="rk-auth-page">
+      <section
+        className={`rk-auth-card ${
+          isRegister ? 'rk-auth-card--register' : 'rk-auth-card--login'
+        }`}
+        aria-labelledby="rk-auth-heading"
+      >
+        <header className="rk-auth-header">
+          <span className="rk-auth-brand">Rekolta.</span>
+          <p>Connecting local producers and restaurants</p>
+        </header>
 
-            <form onSubmit={handleSubmit}>
-              {/* Registration-specific fields. */}
-              {mode === 'register' && (
-                <>
-                  <label htmlFor="role">Account Type</label>
-                  <select
-                    id="role"
-                    value={role}
-                    onChange={(event) =>
-                      setRole(event.target.value as UserRole)
-                    }
-                    disabled={isLoading}
-                  >
-                    <option value="PRODUCER">Producer</option>
-                    <option value="RESTAURANT">Restaurant</option>
-                  </select>
+        <div className="rk-auth-tabs">
+          <button
+            type="button"
+            className={mode === 'login' ? 'active' : ''}
+            onClick={() => changeMode('login')}
+            aria-pressed={mode === 'login'}
+            disabled={isLoading}
+          >
+            Log In
+          </button>
 
-                  <label htmlFor="fullName">Full Name</label>
+          <button
+            type="button"
+            className={isRegister ? 'active' : ''}
+            onClick={() => changeMode('register')}
+            aria-pressed={isRegister}
+            disabled={isLoading}
+          >
+            Sign Up
+          </button>
+        </div>
+
+        <div className="rk-auth-intro">
+          <h1 id="rk-auth-heading">
+            {isRegister ? 'Create your account' : 'Welcome back.'}
+          </h1>
+
+          {!isRegister && (
+            <p>Log in to your Rekolta account.</p>
+          )}
+        </div>
+
+        <form className="rk-auth-form" onSubmit={handleSubmit}>
+          {isRegister && (
+            <fieldset className="rk-auth-role-fieldset">
+              <legend>Account Type</legend>
+
+              <div className="rk-auth-role-options">
+                <label
+                  className={`rk-auth-role-option ${
+                    role === 'PRODUCER' ? 'selected' : ''
+                  }`}
+                >
                   <input
-                    id="fullName"
-                    name="fullName"
-                    type="text"
-                    placeholder="Your full name"
-                    autoComplete="name"
-                    maxLength={150}
-                    required
+                    type="radio"
+                    name="role"
+                    value="PRODUCER"
+                    checked={role === 'PRODUCER'}
+                    onChange={() => setRole('PRODUCER')}
                     disabled={isLoading}
                   />
-                </>
-              )}
 
-              {/* Fields shared by Login and Registration. */}
+                  <RoleIcon role="PRODUCER" />
+                  <span>Producer</span>
+                </label>
+
+                <label
+                  className={`rk-auth-role-option ${
+                    role === 'RESTAURANT' ? 'selected' : ''
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="role"
+                    value="RESTAURANT"
+                    checked={role === 'RESTAURANT'}
+                    onChange={() => setRole('RESTAURANT')}
+                    disabled={isLoading}
+                  />
+
+                  <RoleIcon role="RESTAURANT" />
+                  <span>Restaurant</span>
+                </label>
+              </div>
+            </fieldset>
+          )}
+
+          <div className="rk-auth-fields">
+            {isRegister && (
+              <div className="rk-auth-field">
+                <label htmlFor="fullName">Full Name</label>
+
+                <input
+                  id="fullName"
+                  name="fullName"
+                  type="text"
+                  placeholder="Your full name"
+                  autoComplete="name"
+                  maxLength={150}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+            )}
+
+            <div className="rk-auth-field">
               <label htmlFor="email">Email</label>
+
               <input
                 id="email"
                 name="email"
@@ -288,36 +394,49 @@ export default function Auth({
                 required
                 disabled={isLoading}
               />
+            </div>
 
+            <div className="rk-auth-field">
               <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                type="password"
-                placeholder="Enter your password"
-                autoComplete={
-                  mode === 'login'
-                    ? 'current-password'
-                    : 'new-password'
-                }
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value)
-                  setPasswordError('')
-                }}
-                minLength={mode === 'register' ? 8 : undefined}
-                required
-                disabled={isLoading}
-              />
 
-              {/* Registration-only fields. */}
-              {mode === 'register' && (
-                <>
-                  <label htmlFor="confirmPassword">
-                    Confirm Password
-                  </label>
+              <div className="rk-auth-password">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Enter your password"
+                  autoComplete={
+                    isRegister ? 'new-password' : 'current-password'
+                  }
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value)
+                    setPasswordError('')
+                  }}
+                  minLength={isRegister ? 8 : undefined}
+                  required
+                  disabled={isLoading}
+                />
+
+                <button
+                  type="button"
+                  className="rk-auth-password-toggle"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  disabled={isLoading}
+                >
+                  <PasswordIcon visible={showPassword} />
+                </button>
+              </div>
+            </div>
+
+            {isRegister && (
+              <div className="rk-auth-field">
+                <label htmlFor="confirmPassword">Confirm Password</label>
+
+                <div className="rk-auth-password">
                   <input
                     id="confirmPassword"
-                    type="password"
+                    type={showConfirmPassword ? 'text' : 'password'}
                     placeholder="Re-enter your password"
                     autoComplete="new-password"
                     value={confirmPassword}
@@ -330,28 +449,63 @@ export default function Auth({
                     disabled={isLoading}
                   />
 
-                  {passwordError && (
-                    <p className="auth-error" role="alert">
-                      {passwordError}
-                    </p>
-                  )}
+                  <button
+                    type="button"
+                    className="rk-auth-password-toggle"
+                    onClick={() =>
+                      setShowConfirmPassword(!showConfirmPassword)
+                    }
+                    aria-label={
+                      showConfirmPassword
+                        ? 'Hide confirmation password'
+                        : 'Show confirmation password'
+                    }
+                    disabled={isLoading}
+                  >
+                    <PasswordIcon visible={showConfirmPassword} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
+          {passwordError && (
+            <p className="rk-auth-error" role="alert">
+              {passwordError}
+            </p>
+          )}
+
+          {isRegister && (
+            <div className="rk-auth-business">
+              <h2>Business information</h2>
+
+              <div className="rk-auth-fields">
+                <div className="rk-auth-field">
                   <label htmlFor="businessName">
                     {role === 'PRODUCER'
                       ? 'Farm or Business Name'
                       : 'Restaurant Name'}
                   </label>
+
                   <input
                     id="businessName"
                     name="businessName"
                     type="text"
-                    placeholder="Business name"
+                    placeholder={
+                      role === 'PRODUCER'
+                        ? 'Farm or business name'
+                        : 'Restaurant name'
+                    }
+                    autoComplete="organization"
                     maxLength={200}
                     required
                     disabled={isLoading}
                   />
+                </div>
 
+                <div className="rk-auth-field">
                   <label htmlFor="phone">Phone Number</label>
+
                   <input
                     id="phone"
                     name="phone"
@@ -362,20 +516,11 @@ export default function Auth({
                     required
                     disabled={isLoading}
                   />
+                </div>
 
-                  <label htmlFor="address">Address</label>
-                  <input
-                    id="address"
-                    name="address"
-                    type="text"
-                    placeholder="Street address"
-                    autoComplete="street-address"
-                    maxLength={255}
-                    required
-                    disabled={isLoading}
-                  />
-
+                <div className="rk-auth-field">
                   <label htmlFor="city">City</label>
+
                   <input
                     id="city"
                     name="city"
@@ -386,37 +531,68 @@ export default function Auth({
                     required
                     disabled={isLoading}
                   />
-                </>
-              )}
+                </div>
 
-              {serverError && (
-                <p className="auth-error" role="alert">
-                  {serverError}
-                </p>
-              )}
+                <div className="rk-auth-field">
+                  <label htmlFor="address">Address</label>
 
-              {successMessage && (
-                <p role="status">
-                  {successMessage}
-                </p>
-              )}
+                  <input
+                    id="address"
+                    name="address"
+                    type="text"
+                    placeholder="Street address"
+                    autoComplete="street-address"
+                    maxLength={255}
+                    required
+                    disabled={isLoading}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
-              <button
-                type="submit"
-                className="auth-submit"
-                disabled={isLoading}
-              >
-                {isLoading
-                  ? mode === 'login'
-                    ? 'Logging In...'
-                    : 'Creating Account...'
-                  : mode === 'login'
-                    ? 'Log In'
-                    : 'Create Account'}
-              </button>
-            </form>
-          </>
-        )}
+          {serverError && (
+            <p className="rk-auth-error" role="alert">
+              {serverError}
+            </p>
+          )}
+
+          {successMessage && (
+            <p className="rk-auth-success" role="status">
+              {successMessage}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="rk-auth-submit"
+            disabled={isLoading}
+          >
+            {isLoading
+              ? isRegister
+                ? 'Creating Account...'
+                : 'Logging In...'
+              : isRegister
+                ? 'Create Account'
+                : 'Log In'}
+          </button>
+        </form>
+
+        <div className="rk-auth-switch">
+          <span>
+            {isRegister
+              ? 'Already have an account?'
+              : "Don't have an account?"}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => changeMode(isRegister ? 'login' : 'register')}
+            disabled={isLoading}
+          >
+            {isRegister ? 'Log in' : 'Sign up'}
+          </button>
+        </div>
       </section>
     </main>
   )
