@@ -1,4 +1,14 @@
+
 import { useEffect, useState } from 'react'
+import {
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useLocation,
+  useParams,
+} from 'react-router-dom'
+
 import Home from './components/Home'
 import Navbar from './components/Navbar'
 import Products from './components/Products'
@@ -10,19 +20,8 @@ import type { RestaurantOrderFilter } from './components/MyOrders'
 import IncomingOrders from './components/IncomingOrders'
 import MyFavorites from './components/MyFavorites'
 import EditProfile from './components/EditProfile'
+import ProtectedRoute from './components/ProtectedRoute'
 import './App.css'
-
-type Page =
-  | 'home'
-  | 'products'
-  | 'product-details'
-  | 'auth'
-  | 'dashboard'
-  | 'my-products'
-  | 'my-orders'
-  | 'incoming-orders'
-  | 'my-favorites'
-  | 'edit-profile'
 
 type AuthUser = {
   id: string
@@ -35,17 +34,53 @@ type OrderFilter = 'all' | 'SUBMITTED' | 'COMPLETED'
 
 const API_URL = `http://${window.location.hostname}:3000`
 
+function ProductDetailsRoute({
+  isRestaurant,
+}: {
+  isRestaurant: boolean
+}) {
+  const { productId } = useParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  if (!productId) {
+    return <Navigate to="/products" replace />
+  }
+
+  return (
+    <ProductDetails
+      key={productId}
+      productId={productId}
+      isRestaurant={isRestaurant}
+      onBack={() =>
+        navigate(
+          location.state?.fromFavorites && isRestaurant
+            ? '/my-favorites'
+            : '/products'
+        )
+      }
+    />
+  )
+}
+
 function App() {
-  const [returnToFavorites, setReturnToFavorites] = useState(false)
-  const [page, setPage] = useState<Page>('home')
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null)
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  const [currentUser, setCurrentUser] =
+    useState<AuthUser | null>(null)
+
+  const [isCheckingSession, setIsCheckingSession] =
+    useState(true)
+
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
 
-  const [orderFilter, setOrderFilter] = useState<OrderFilter>('all')
+  const [orderFilter, setOrderFilter] =
+    useState<OrderFilter>('all')
+
   const [restaurantOrderFilter, setRestaurantOrderFilter] =
-  useState<RestaurantOrderFilter>('ALL')
+    useState<RestaurantOrderFilter>('ALL')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -59,13 +94,18 @@ function App() {
 
         if (!response.ok) return
 
-        const data: { user: AuthUser } = await response.json()
+        const data: { user: AuthUser } =
+          await response.json()
 
         if (!controller.signal.aborted) {
           setCurrentUser(data.user)
         }
       } catch {
-        // Keep the logged-out state if session verification fails.
+        // Keep the logged-out state if verification fails.
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsCheckingSession(false)
+        }
       }
     }
 
@@ -73,6 +113,15 @@ function App() {
 
     return () => controller.abort()
   }, [])
+
+  const handleLogin = (user: AuthUser) => {
+    setCurrentUser(user)
+
+    navigate(
+      user.role === 'ADMIN' ? '/admin' : '/dashboard',
+      { replace: true }
+    )
+  }
 
   const handleLogout = async () => {
     if (isLoggingOut) return
@@ -93,7 +142,8 @@ function App() {
       setCurrentUser(null)
       setOrderFilter('all')
       setRestaurantOrderFilter('ALL')
-      setPage('auth')
+
+      navigate('/auth', { replace: true })
     } catch (error) {
       setLogoutError(
         error instanceof Error
@@ -108,46 +158,93 @@ function App() {
   const handleNavigate = (
     nextPage: 'home' | 'products' | 'auth' | 'dashboard'
   ) => {
-    if (nextPage === 'dashboard' && !currentUser) {
-      setPage('auth')
-      return
-    }
+    switch (nextPage) {
+      case 'home':
+        navigate('/')
+        break
 
-    setPage(nextPage)
+      case 'products':
+        navigate('/products')
+        break
+
+      case 'auth':
+        navigate('/auth')
+        break
+
+      case 'dashboard':
+        navigate(
+          !currentUser
+            ? '/auth'
+            : currentUser.role === 'ADMIN'
+              ? '/admin'
+              : '/dashboard'
+        )
+        break
+    }
   }
 
   const handleManageProducts = () => {
-  if (currentUser?.role === 'PRODUCER') {
-    setPage('my-products')
+    if (currentUser?.role === 'PRODUCER') {
+      navigate('/my-products')
+    }
   }
-}
 
-  const handleViewIncomingOrders = (filter: OrderFilter = 'all') => {
+  const handleViewIncomingOrders = (
+    filter: OrderFilter = 'all'
+  ) => {
     if (currentUser?.role === 'PRODUCER') {
       setOrderFilter(filter)
-      setPage('incoming-orders')
+      navigate('/incoming-orders')
     }
   }
 
   const handleBrowseProducts = () => {
     if (currentUser?.role === 'RESTAURANT') {
-      setPage('products')
+      navigate('/products')
     }
   }
 
   const handleViewProductDetails = (productId: string) => {
-    setReturnToFavorites(page === 'my-favorites')
-    setSelectedProductId(productId)
-    setPage('product-details')
+    navigate(`/products/${productId}`, {
+      state: {
+        fromFavorites: location.pathname === '/my-favorites',
+      },
+    })
   }
 
-  const handleBackToProducts = () => {
-    setSelectedProductId(null)
-    setPage(
-      returnToFavorites && currentUser?.role === 'RESTAURANT'
-        ? 'my-favorites'
-        : 'products'
-    )
+  const renderAuth = () => (
+    <Auth
+      currentUser={currentUser}
+      onLogin={handleLogin}
+      onEditProfile={() => {
+        if (
+          currentUser?.role === 'PRODUCER' ||
+          currentUser?.role === 'RESTAURANT'
+        ) {
+          navigate('/edit-profile')
+        }
+      }}
+      onManageProducts={handleManageProducts}
+      onBrowseProducts={handleBrowseProducts}
+      onViewAllRequests={(
+        filter: RestaurantOrderFilter = 'ALL'
+      ) => {
+        if (currentUser?.role === 'RESTAURANT') {
+          setRestaurantOrderFilter(filter)
+          navigate('/my-orders')
+        }
+      }}
+      onViewIncomingOrders={handleViewIncomingOrders}
+      onViewFavorites={() => {
+        if (currentUser?.role === 'RESTAURANT') {
+          navigate('/my-favorites')
+        }
+      }}
+    />
+  )
+
+  if (isCheckingSession) {
+    return <p>Loading...</p>
   }
 
   return (
@@ -165,104 +262,184 @@ function App() {
         </p>
       )}
 
-      {/* Home */}
-      {page === 'home' && (
-        <Home onExploreProducts={() => setPage('products')} />
-      )}
+      <Routes>
+        {/* Public routes */}
 
-      {/* Products */}
-      {page === 'products' && (
-        <Products
-          onViewDetails={handleViewProductDetails}
-          isRestaurant={currentUser?.role === 'RESTAURANT'}
+        <Route
+          path="/"
+          element={
+            <Home
+              onExploreProducts={() => navigate('/products')}
+            />
+          }
         />
-      )}
 
-      {/* Restaurant: My Favorites */}
-      {page === 'my-favorites' &&
-        currentUser?.role === 'RESTAURANT' && (
-          <MyFavorites
-            onViewDetails={handleViewProductDetails}
-            onBack={() => setPage('dashboard')}
-            onBrowse={() => setPage('products')}
-          />
-        )}
-
-      {/* Product Details */}
-      {page === 'product-details' && selectedProductId && (
-        <ProductDetails
-          productId={selectedProductId}
-          onBack={handleBackToProducts}
-          isRestaurant={currentUser?.role === 'RESTAURANT'}
+        <Route
+          path="/products"
+          element={
+            <Products
+              onViewDetails={handleViewProductDetails}
+              isRestaurant={currentUser?.role === 'RESTAURANT'}
+            />
+          }
         />
-      )}
 
-      {/* Authentication and Dashboard */}
-      {(page === 'auth' || page === 'dashboard') && (
-        <Auth
-          currentUser={currentUser}
-          onLogin={setCurrentUser}
-          onEditProfile={() => {
-            if (
-              currentUser?.role === 'PRODUCER' ||
-              currentUser?.role === 'RESTAURANT'
-            ) {
-              setPage('edit-profile')
-            }
-          }}
-          onManageProducts={handleManageProducts}
-          onBrowseProducts={handleBrowseProducts}
-          onViewAllRequests={(filter: RestaurantOrderFilter = 'ALL') => {
-           if (currentUser?.role === 'RESTAURANT') {
-          setRestaurantOrderFilter(filter)
-          setPage('my-orders')
-           }
-            }}
-          onViewIncomingOrders={handleViewIncomingOrders}
-          onViewFavorites={() => {
-            if (currentUser?.role === 'RESTAURANT') {
-              setPage('my-favorites')
-            }
-          }}
+        <Route
+          path="/products/:productId"
+          element={
+            <ProductDetailsRoute
+              isRestaurant={currentUser?.role === 'RESTAURANT'}
+            />
+          }
         />
-      )}
 
-      {/* Profile Management */}
-      {page === 'edit-profile' &&
-        (currentUser?.role === 'PRODUCER' ||
-          currentUser?.role === 'RESTAURANT') && (
-          <EditProfile
-            onBack={() => setPage('dashboard')}
-            onSaved={setCurrentUser}
-          />
-        )}
+        {/* Authentication */}
 
-      {/* Producer: My Products */}
-      {page === 'my-products' &&
-        currentUser?.role === 'PRODUCER' && (
-          <MyProducts
-            onBack={() => setPage('dashboard')}
-          />
-        )}
-
-      {/* Restaurant: My Orders */}
-      {page === 'my-orders' &&
-        currentUser?.role === 'RESTAURANT' && (
-          <MyOrders
-        initialFilter={restaurantOrderFilter}
-        onBack={() => setPage('dashboard')}
-        onBrowseProducts={handleBrowseProducts}
+        <Route
+          path="/auth"
+          element={
+            currentUser ? (
+              <Navigate
+                to={
+                  currentUser.role === 'ADMIN'
+                    ? '/admin'
+                    : '/dashboard'
+                }
+                replace
+              />
+            ) : (
+              renderAuth()
+            )
+          }
         />
-        )}
 
-      {/* Producer: Incoming Orders */}
-      {page === 'incoming-orders' &&
-        currentUser?.role === 'PRODUCER' && (
-          <IncomingOrders
-            initialFilter={orderFilter}
-            onBack={() => setPage('dashboard')}
-          />
-        )}
+        {/* Dashboard */}
+
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute
+              user={currentUser}
+              loading={isCheckingSession}
+            >
+              {currentUser?.role === 'ADMIN' ? (
+                <Navigate to="/admin" replace />
+              ) : (
+                renderAuth()
+              )}
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Administrator */}
+
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute
+              user={currentUser}
+              loading={isCheckingSession}
+              allowedRoles={['ADMIN']}
+            >
+              {renderAuth()}
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Producer routes */}
+
+        <Route
+          path="/my-products"
+          element={
+            <ProtectedRoute
+              user={currentUser}
+              loading={isCheckingSession}
+              allowedRoles={['PRODUCER']}
+            >
+              <MyProducts
+                onBack={() => navigate('/dashboard')}
+              />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/incoming-orders"
+          element={
+            <ProtectedRoute
+              user={currentUser}
+              loading={isCheckingSession}
+              allowedRoles={['PRODUCER']}
+            >
+              <IncomingOrders
+                initialFilter={orderFilter}
+                onBack={() => navigate('/dashboard')}
+              />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Restaurant routes */}
+
+        <Route
+          path="/my-orders"
+          element={
+            <ProtectedRoute
+              user={currentUser}
+              loading={isCheckingSession}
+              allowedRoles={['RESTAURANT']}
+            >
+              <MyOrders
+                initialFilter={restaurantOrderFilter}
+                onBack={() => navigate('/dashboard')}
+                onBrowseProducts={handleBrowseProducts}
+              />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/my-favorites"
+          element={
+            <ProtectedRoute
+              user={currentUser}
+              loading={isCheckingSession}
+              allowedRoles={['RESTAURANT']}
+            >
+              <MyFavorites
+                onViewDetails={handleViewProductDetails}
+                onBack={() => navigate('/dashboard')}
+                onBrowse={() => navigate('/products')}
+              />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Profile management */}
+
+        <Route
+          path="/edit-profile"
+          element={
+            <ProtectedRoute
+              user={currentUser}
+              loading={isCheckingSession}
+              allowedRoles={['PRODUCER', 'RESTAURANT']}
+            >
+              <EditProfile
+                onBack={() => navigate('/dashboard')}
+                onSaved={setCurrentUser}
+              />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Unknown routes */}
+
+        <Route
+          path="*"
+          element={<Navigate to="/" replace />}
+        />
+      </Routes>
     </>
   )
 }
