@@ -1,9 +1,10 @@
+import { API_URL } from '../config/api'
 
 import { useState, type FormEvent, type ChangeEvent } from 'react'
 import './ProductImages.css'
 import './AddProduct.css'
 
-const API_URL = `http://${window.location.hostname}:3000`
+
 
 const qualityOptions = [
   { value: 'LOW', label: 'Low' },

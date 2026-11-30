@@ -1,14 +1,18 @@
+import { API_URL } from '../config/api'
+
 import './DashboardShared.css'
 import './RestaurantDashboard.css'
 import { useEffect, useState } from 'react'
 import type { RestaurantOrderFilter } from './MyOrders'
 
+// Represents a confirmed delivery or pickup arrangement.
 type Arrangement = {
   method: string
   date: string
   time: string
 }
 
+// Represents a purchase request displayed on the restaurant dashboard.
 export type RestaurantRequest = {
   id: string
   productName: string
@@ -20,6 +24,7 @@ export type RestaurantRequest = {
   arrangement?: Arrangement
 }
 
+// Defines the properties and navigation callbacks of the dashboard.
 type RestaurantDashboardProps = {
   fullName: string
   onBrowseProducts: () => void
@@ -30,8 +35,10 @@ type RestaurantDashboardProps = {
 
 type ApiRecord = Record<string, unknown>
 
-const API_URL = `http://${window.location.hostname}:3000`
+// Uses the current hostname to connect to the backend API.
 
+
+// Groups purchase request statuses for the purchase overview chart.
 const overviewGroups = [
   {
     label: 'Pending',
@@ -64,6 +71,7 @@ const overviewGroups = [
   color: string
 }[]
 
+// Converts backend status values into user-friendly labels.
 function getStatusLabel(status: string) {
   switch (status) {
     case 'SUBMITTED': return 'Pending'
@@ -76,6 +84,7 @@ function getStatusLabel(status: string) {
   }
 }
 
+// Safely converts an unknown API value into an object.
 function asRecord(value: unknown): ApiRecord {
   return value !== null &&
     typeof value === 'object' &&
@@ -84,6 +93,7 @@ function asRecord(value: unknown): ApiRecord {
     : {}
 }
 
+// Returns the first available value from a list of possible property names.
 function pick(record: ApiRecord, ...keys: string[]): unknown {
   for (const key of keys) {
     const value = record[key]
@@ -96,29 +106,35 @@ function pick(record: ApiRecord, ...keys: string[]): unknown {
   return undefined
 }
 
+// Converts string or numeric API values into displayable text.
 function textValue(value: unknown, fallback = ''): string {
   return typeof value === 'string' || typeof value === 'number'
     ? String(value)
     : fallback
 }
 
+// Converts an API value into a finite number.
 function numericValue(value: unknown): number {
   const result = Number(value)
   return Number.isFinite(result) ? result : 0
 }
 
+// Extracts confirmed fulfilment details from the API response.
 function mapArrangement(value: unknown): Arrangement | undefined {
   const arrangement = asRecord(value)
 
+  // Only confirmed arrangements are displayed on the dashboard.
   if (arrangement.status !== 'CONFIRMED') {
     return undefined
   }
 
+  // Determines whether counterproposal details are available.
   const alternative = Boolean(
     arrangement.counter_method &&
     arrangement.counter_preferred_date
   )
 
+  // Selects the original or counterproposal fulfilment details.
   const method = textValue(
     alternative
       ? arrangement.counter_method
@@ -137,10 +153,12 @@ function mapArrangement(value: unknown): Arrangement | undefined {
       : arrangement.preferred_time
   )
 
+  // Normalizes the time to HH:mm format.
   const time = rawTime.includes('T')
     ? rawTime.slice(11, 16)
     : rawTime.slice(0, 5)
 
+  // Rejects arrangements with invalid dates or unsupported methods.
   if (
     !date ||
     Number.isNaN(Date.parse(date)) ||
@@ -152,14 +170,17 @@ function mapArrangement(value: unknown): Arrangement | undefined {
   return { method, date, time }
 }
 
+// Maps a raw API purchase request to the dashboard data model.
 function mapPurchaseRequest(value: unknown): RestaurantRequest {
   const request = asRecord(value)
 
+  // Extracts the associated product listing.
   const product = asRecord(
     pick(request, 'product_listing', 'productListing',
       'product_listings', 'product')
   )
 
+  // Extracts the producer associated with the product.
   const producer = asRecord(
     pick(product, 'producer_profiles', 'producer_profile',
       'producerProfile', 'producer')
@@ -169,6 +190,7 @@ function mapPurchaseRequest(value: unknown): RestaurantRequest {
     request, 'requested_quantity', 'requestedQuantity', 'quantity'
   )
 
+  // Uses the request's unit price, falling back to the product price.
   const unitPrice =
     pick(request, 'unit_price', 'unitPrice',
       'price_per_unit', 'pricePerUnit') ?? pick(product, 'price')
@@ -178,6 +200,7 @@ function mapPurchaseRequest(value: unknown): RestaurantRequest {
     'total_amount', 'totalAmount'
   )
 
+  // Retrieves the first available product image.
   const images = pick(
     product, 'product_images', 'productImages', 'images'
   )
@@ -207,6 +230,7 @@ function mapPurchaseRequest(value: unknown): RestaurantRequest {
       pick(product, 'unit')
     )}`.trim(),
 
+    // Calculates the total price when it is not provided by the API.
     totalPrice: total !== undefined
       ? numericValue(total)
       : numericValue(quantity) * numericValue(unitPrice),
@@ -215,6 +239,7 @@ function mapPurchaseRequest(value: unknown): RestaurantRequest {
       pick(request, 'status'), 'SUBMITTED'
     ).toUpperCase(),
 
+    // Converts relative image paths into absolute backend URLs.
     image: imagePath
       ? imagePath.startsWith('http') || imagePath.startsWith('data:')
         ? imagePath
@@ -227,6 +252,7 @@ function mapPurchaseRequest(value: unknown): RestaurantRequest {
   }
 }
 
+// Returns the current local date in YYYY-MM-DD format.
 function getToday() {
   const date = new Date()
 
@@ -237,6 +263,7 @@ function getToday() {
   ].join('-')
 }
 
+// Formats the month for the upcoming arrangements calendar.
 function getMonth(date: string) {
   return new Date(date).toLocaleDateString('en-GB', {
     month: 'short',
@@ -244,6 +271,7 @@ function getMonth(date: string) {
   }).toUpperCase()
 }
 
+// Main dashboard component for restaurant representatives.
 export default function RestaurantDashboard({
   fullName,
   onBrowseProducts,
@@ -251,27 +279,34 @@ export default function RestaurantDashboard({
   onViewFavorites,
   onEditProfile,
 }: RestaurantDashboardProps) {
+  // Extracts the user's first name for the personalized greeting.
   const firstName =
     fullName.trim().split(/\s+/)[0] || 'Restaurant Owner'
 
+  // Stores the restaurant's purchase requests.
   const [purchaseRequests, setPurchaseRequests] =
     useState<RestaurantRequest[]>([])
 
+  // Tracks loading and error states.
   const [requestsLoading, setRequestsLoading] = useState(true)
   const [requestsError, setRequestsError] = useState('')
   const [cancelError, setCancelError] = useState('')
 
+  // Tracks the request currently being cancelled.
   const [cancellingId, setCancellingId] =
     useState<string | null>(null)
 
+  // Tracks which recent purchase request is expanded.
   const [expandedRequest, setExpandedRequest] =
     useState<string | null>(null)
 
+  // Loads purchase requests when the dashboard is mounted.
   useEffect(() => {
     const controller = new AbortController()
 
     async function loadRequests() {
       try {
+        // Includes authentication cookies in the API request.
         const response = await fetch(
           `${API_URL}/purchase-requests/mine`,
           {
@@ -280,6 +315,7 @@ export default function RestaurantDashboard({
           }
         )
 
+        // Handles authentication failures and other HTTP errors.
         if (!response.ok) {
           throw new Error(
             response.status === 401 || response.status === 403
@@ -291,6 +327,7 @@ export default function RestaurantDashboard({
         const payload: unknown = await response.json()
         const envelope = asRecord(payload)
 
+        // Supports both direct arrays and wrapped API responses.
         const list = Array.isArray(payload)
           ? payload
           : pick(
@@ -304,6 +341,7 @@ export default function RestaurantDashboard({
           )
         }
 
+        // Updates state only if the request has not been aborted.
         if (!controller.signal.aborted) {
           setPurchaseRequests(list.map(mapPurchaseRequest))
           setRequestsError('')
@@ -325,11 +363,13 @@ export default function RestaurantDashboard({
 
     void loadRequests()
 
+    // Cancels the pending API request when the component unmounts.
     return () => controller.abort()
   }, [])
 
   const totalRequests = purchaseRequests.length
 
+  // Counts purchase requests belonging to each overview group.
   const overview = overviewGroups.map(group => ({
     ...group,
     count: purchaseRequests.filter(request =>
@@ -337,9 +377,11 @@ export default function RestaurantDashboard({
     ).length,
   }))
 
+  // Defines the dimensions of the SVG donut chart.
   const radius = 64
   const circumference = 2 * Math.PI * radius
 
+  // Calculates each chart segment's proportional length and offset.
   const segments = overview.map((group, index) => ({
     ...group,
     length: totalRequests
@@ -354,6 +396,8 @@ export default function RestaurantDashboard({
 
   const today = getToday()
 
+  // Selects confirmed arrangements scheduled for today or later.
+  // Sorts them chronologically and displays the next three.
   const upcomingRequests = purchaseRequests
     .filter(
       (request): request is RestaurantRequest & {
@@ -371,9 +415,12 @@ export default function RestaurantDashboard({
     )
     .slice(0, 3)
 
+  // Displays the first three requests returned by the API.
   const recentRequests = purchaseRequests.slice(0, 3)
 
+  // Handles cancellation of a purchase request.
   async function handleCancel(id: string) {
+    // Prevents concurrent cancellation operations.
     if (cancellingId !== null) return
 
     const confirmed = window.confirm(
@@ -386,6 +433,7 @@ export default function RestaurantDashboard({
     setCancelError('')
 
     try {
+      // Sends the cancellation request to the backend.
       const response = await fetch(
         `${API_URL}/purchase-requests/${encodeURIComponent(id)}/cancel`,
         {
@@ -402,6 +450,7 @@ export default function RestaurantDashboard({
         )
       }
 
+      // Updates the local request status after successful cancellation.
       setPurchaseRequests(previousRequests =>
         previousRequests.map(request =>
           request.id === id
@@ -416,12 +465,15 @@ export default function RestaurantDashboard({
           : 'Unable to cancel the request.'
       )
     } finally {
+      // Releases the cancellation state regardless of the outcome.
       setCancellingId(null)
     }
   }
 
   return (
     <section className="producer-dashboard restaurant-dashboard">
+
+      {/* Personalized welcome section and profile navigation. */}
       <div className="producer-hero">
         <div className="producer-hero-content">
           <span className="producer-eyebrow">
@@ -459,6 +511,8 @@ export default function RestaurantDashboard({
       </div>
 
       <div className="restaurant-dashboard-content">
+
+        {/* Purchase statistics and upcoming fulfilment arrangements. */}
         <section className="restaurant-overview-panel">
           <div className="restaurant-purchase-overview">
             <h3>Purchase Overview</h3>
@@ -473,6 +527,8 @@ export default function RestaurantDashboard({
               </p>
             ) : (
               <div className="restaurant-overview-content">
+
+                {/* SVG donut chart showing the purchase status distribution. */}
                 <div className="restaurant-chart">
                   <svg
                     viewBox="0 0 200 200"
@@ -502,6 +558,7 @@ export default function RestaurantDashboard({
                       strokeWidth="24"
                     />
 
+                    {/* Renders a colored segment for each non-empty group. */}
                     {segments.filter(group => group.count > 0).map(group => (
                       <circle
                         key={group.label}
@@ -535,6 +592,7 @@ export default function RestaurantDashboard({
                   </svg>
                 </div>
 
+                {/* Interactive legend linking to filtered purchase requests. */}
                 <div className="restaurant-chart-legend">
                   {overview.map(group => (
                     <button
@@ -563,6 +621,7 @@ export default function RestaurantDashboard({
             )}
           </div>
 
+          {/* Displays the next three confirmed deliveries or pickups. */}
           <div className="restaurant-upcoming">
             <h3>Upcoming Deliveries &amp; Pickups</h3>
 
@@ -634,6 +693,7 @@ export default function RestaurantDashboard({
           </div>
         </section>
 
+        {/* Quick navigation to the marketplace and saved products. */}
         <div className="restaurant-quick-actions">
           <button
             type="button"
@@ -679,6 +739,7 @@ export default function RestaurantDashboard({
           </button>
         </div>
 
+        {/* Recent purchase requests with expandable details. */}
         <section className="restaurant-requests-card">
           <div className="restaurant-requests-header">
             <h3>Recent Purchase Requests</h3>
@@ -694,12 +755,15 @@ export default function RestaurantDashboard({
           </div>
 
           <div className="restaurant-requests-body">
+
+            {/* Displays errors encountered during cancellation. */}
             {cancelError && (
               <p className="restaurant-request-error" role="alert">
                 {cancelError}
               </p>
             )}
 
+            {/* Handles loading, error, empty and populated request states. */}
             {requestsLoading ? (
               <div className="restaurant-requests-empty">
                 Loading purchase requests...
@@ -719,6 +783,8 @@ export default function RestaurantDashboard({
             ) : (
               recentRequests.map(request => (
                 <div className="restaurant-request" key={request.id}>
+
+                  {/* Toggles the selected purchase request's details. */}
                   <button
                     type="button"
                     className="restaurant-request-main"
@@ -757,12 +823,14 @@ export default function RestaurantDashboard({
                     </span>
                   </button>
 
+                  {/* Displays additional information for the expanded request. */}
                   {expandedRequest === request.id && (
                     <div className="restaurant-request-details">
                       <span>
                         Request status: {getStatusLabel(request.status)}
                       </span>
 
+                      {/* Cancellation is available here for submitted requests. */}
                       {request.status === 'SUBMITTED' && (
                         <button
                           type="button"
@@ -784,6 +852,7 @@ export default function RestaurantDashboard({
         </section>
       </div>
 
+      {/* Closing banner reinforcing the marketplace's purpose. */}
       <div className="producer-bottom-banner">
         <div>
           <span className="producer-banner-small">

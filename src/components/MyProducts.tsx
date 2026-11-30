@@ -1,9 +1,10 @@
+import { API_URL, resolveImageUrl } from '../config/api'
 import { useEffect, useState } from 'react'
 import AddProduct from './AddProduct'
 import './Products.css'
 import './MyProducts.css'
 
-const API_URL = `http://${window.location.hostname}:3000`
+
 
 type Product = {
   id: string
@@ -311,7 +312,7 @@ export default function MyProducts({ onBack }: MyProductsProps) {
                     <div className="rk-market-photo">
                       {coverImage ? (
                         <img
-                          src={`${API_URL}${coverImage.image_url}`}
+                          src={resolveImageUrl(coverImage.image_url)}
                           alt={product.name}
                         />
                       ) : (

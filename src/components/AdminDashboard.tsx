@@ -1,8 +1,9 @@
+import { API_URL, resolveImageUrl } from '../config/api'
 
 import { useEffect, useRef, useState } from 'react'
 import './AdminDashboard.css'
 
-const API_URL = `http://${window.location.hostname}:3000`
+
 
 type Section = 'Reports' | 'Listings' | 'Users'
 type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED'
@@ -452,9 +453,9 @@ export default function AdminDashboard({ fullName }: { fullName: string }) {
               <p>{product.producer_profiles.business_name}</p>
               <div className="admin-review-images">
                 {product.product_images.length > 0 ? product.product_images.map(image => (
-                  <a key={image.id} href={new URL(image.image_url, API_URL).href}
+                  <a key={image.id} href={resolveImageUrl(image.image_url)}
                     target="_blank" rel="noopener noreferrer">
-                    <img src={new URL(image.image_url, API_URL).href} alt={product.name} />
+                    <img src={resolveImageUrl(image.image_url)} alt={product.name} />
                   </a>
                 )) : <p>No product images available.</p>}
               </div>

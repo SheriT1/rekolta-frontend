@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api'
 
 import { useState } from 'react'
 import type { SubmitEventHandler } from 'react'
@@ -17,7 +18,7 @@ type AuthUser = {
   role: UserRole
 }
 
-const API_URL = `http://${window.location.hostname}:3000`
+
 
 type AuthProps = {
   currentUser: AuthUser | null

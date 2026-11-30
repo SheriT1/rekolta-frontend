@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api'
 
 import { useEffect, useMemo, useState } from 'react'
 import { useFavorites, FavoriteButton } from './Favorites'
@@ -5,8 +6,10 @@ import ReportListing from './ReportListing'
 import Recommendations from './Recommendations'
 import './Products.css'
 
-const API_URL = `http://${window.location.hostname}:3000`
+// Uses the current hostname to connect to the backend API.
 
+
+// Defines the supported product quality classifications.
 const QUALITY_OPTIONS = [
   'LOW',
   'STANDARD',
@@ -14,6 +17,7 @@ const QUALITY_OPTIONS = [
   'PREMIUM',
 ]
 
+// Represents a marketplace product and its associated information.
 type Product = {
   id: string
   name: string
@@ -38,17 +42,20 @@ type Product = {
   }[]
 }
 
+// Defines the product navigation callback and restaurant account indicator.
 type ProductsProps = {
   onViewDetails: (productId: string) => void
   isRestaurant?: boolean
 }
 
+// Converts relative image paths into absolute backend URLs.
 function imageUrl(path: string) {
   if (/^https?:\/\//i.test(path)) return path
 
   return `${API_URL}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
+// Renders the marketplace search icon.
 function SearchIcon() {
   return (
     <svg
@@ -67,6 +74,7 @@ function SearchIcon() {
   )
 }
 
+// Renders the producer location icon.
 function LocationIcon() {
   return (
     <svg
@@ -86,6 +94,7 @@ function LocationIcon() {
   )
 }
 
+// Renders the navigation arrow used in product details buttons.
 function ArrowIcon() {
   return (
     <svg
@@ -105,23 +114,30 @@ function ArrowIcon() {
   )
 }
 
+// Provides the marketplace interface for browsing, filtering,
+// and discovering agricultural products.
 export default function Products({
   onViewDetails,
   isRestaurant = false,
 }: ProductsProps) {
+  // Initializes favorites functionality for restaurant accounts.
   const favorites = useFavorites(isRestaurant)
 
+  // Stores the retrieved products and their loading and error states.
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  // Tracks whether the user is browsing products or viewing recommendations.
   const [activeView, setActiveView] = useState<
     'browse' | 'recommendations'
   >('browse')
 
+  // Makes the recommendations view available only to restaurant accounts.
   const showRecommendations =
     isRestaurant && activeView === 'recommendations'
 
+  // Stores the current search query and selected filter values.
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [quality, setQuality] = useState('')
@@ -129,6 +145,7 @@ export default function Products({
   const [minPrice, setMinPrice] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
 
+  // Retrieves marketplace products when the component is mounted.
   useEffect(() => {
     const controller = new AbortController()
 
@@ -137,6 +154,7 @@ export default function Products({
         setLoading(true)
         setError('')
 
+        // Requests the publicly available product listings.
         const response = await fetch(
           `${API_URL}/products`,
           {
@@ -144,20 +162,24 @@ export default function Products({
           }
         )
 
+        // Handles unsuccessful HTTP responses.
         if (!response.ok) {
           throw new Error('Unable to load products.')
         }
 
         const data: unknown = await response.json()
 
+        // Ensures the API response contains an array of products.
         if (!Array.isArray(data)) {
           throw new Error('Unexpected products response.')
         }
 
+        // Updates the product state only if the request remains active.
         if (!controller.signal.aborted) {
           setProducts(data as Product[])
         }
       } catch (caughtError) {
+        // Displays retrieval errors unless the request was cancelled.
         if (!controller.signal.aborted) {
           setError(
             caughtError instanceof Error
@@ -174,9 +196,12 @@ export default function Products({
 
     void loadProducts()
 
+    // Cancels the pending API request when the component unmounts.
     return () => controller.abort()
   }, [])
 
+  // Extracts unique category names from the retrieved products.
+  // The list is recalculated only when the products change.
   const categories = useMemo(
     () =>
       Array.from(
@@ -191,6 +216,8 @@ export default function Products({
     [products]
   )
 
+  // Extracts unique producer locations and sorts them alphabetically.
+  // Empty or missing city values are excluded from the filter options.
   const locations = useMemo(
     () =>
       Array.from(
@@ -207,6 +234,8 @@ export default function Products({
     [products]
   )
 
+  // Validates that entered prices are finite and non-negative,
+  // and that the minimum price does not exceed the maximum.
   const invalidPriceRange =
     (minPrice !== '' &&
       (!Number.isFinite(Number(minPrice)) ||
@@ -218,14 +247,19 @@ export default function Products({
       maxPrice !== '' &&
       Number(minPrice) > Number(maxPrice))
 
+  // Applies the search query and all selected filters on the client side.
+  // Results are recalculated only when products or filter values change.
   const visibleProducts = useMemo(() => {
+    // Prevents displaying results for an invalid price range.
     if (invalidPriceRange) return []
 
+    // Normalizes the search query for case-insensitive matching.
     const query = search.trim().toLowerCase()
 
     return products.filter((product) => {
       const price = Number(product.price)
 
+      // Searches across product information and producer details.
       const matchesSearch =
         !query ||
         [
@@ -238,24 +272,29 @@ export default function Products({
           value?.toLowerCase().includes(query)
         )
 
+      // Checks whether the product belongs to the selected category.
       const matchesCategory =
         !category ||
         product.categories?.name === category
 
+      // Checks the selected product quality classification.
       const matchesQuality =
         !quality ||
         product.quality?.toUpperCase() === quality
 
+      // Checks whether the producer is located in the selected city.
       const matchesLocation =
         !location ||
         product.producer_profiles?.city?.trim() === location
 
+      // Applies the minimum and maximum price constraints independently.
       const matchesMinPrice =
         minPrice === '' || price >= Number(minPrice)
 
       const matchesMaxPrice =
         maxPrice === '' || price <= Number(maxPrice)
 
+      // Includes a product only when all active filters are satisfied.
       return (
         matchesSearch &&
         matchesCategory &&
@@ -276,6 +315,7 @@ export default function Products({
     invalidPriceRange,
   ])
 
+  // Restores the search query and all filters to their initial values.
   function resetFilters() {
     setSearch('')
     setCategory('')
@@ -289,7 +329,7 @@ export default function Products({
     <main className="rk-market-page">
       <div className="rk-market-container">
 
-        {/* Marketplace hero */}
+        {/* Marketplace hero section with product search functionality. */}
 
         <header className="rk-market-hero">
           <div className="rk-market-hero-content">
@@ -303,6 +343,7 @@ export default function Products({
               Discover local farms and their agricultural products.
             </p>
 
+            {/* Displays the search input only in the product browsing view. */}
             {!showRecommendations && (
               <div className="rk-market-search">
                 <SearchIcon />
@@ -321,7 +362,7 @@ export default function Products({
           </div>
         </header>
 
-        {/* Restaurant marketplace navigation */}
+        {/* Restaurant marketplace navigation between browsing and recommendations. */}
 
         {isRestaurant && (
           <nav
@@ -350,6 +391,7 @@ export default function Products({
           </nav>
         )}
 
+        {/* Switches between the recommendation interface and product browsing. */}
         {showRecommendations ? (
           <>
             {loading ? (
@@ -369,6 +411,7 @@ export default function Products({
                 {error}
               </div>
             ) : (
+              // Passes the retrieved products to the recommendation component.
               <Recommendations
                 products={products}
                 onViewDetails={onViewDetails}
@@ -377,7 +420,7 @@ export default function Products({
           </>
         ) : (
           <>
-            {/* Marketplace filters */}
+            {/* Marketplace filters for narrowing the product collection. */}
 
             <section
               className="rk-market-filters"
@@ -397,6 +440,7 @@ export default function Products({
 
               <div className="rk-market-filter-grid">
 
+                {/* Category options are generated from the available products. */}
                 <div className="rk-market-field">
                   <label htmlFor="market-category">
                     Category
@@ -419,6 +463,7 @@ export default function Products({
                   </select>
                 </div>
 
+                {/* Filters products by their quality classification. */}
                 <div className="rk-market-field">
                   <label htmlFor="market-quality">
                     Quality
@@ -442,6 +487,7 @@ export default function Products({
                   </select>
                 </div>
 
+                {/* Allows users to specify optional minimum and maximum prices. */}
                 <div className="rk-market-field">
                   <label htmlFor="market-min-price">
                     Price range (€)
@@ -479,6 +525,7 @@ export default function Products({
                   </div>
                 </div>
 
+                {/* Filters products according to the producer's location. */}
                 <div className="rk-market-field">
                   <label htmlFor="market-location">
                     Producer location
@@ -502,6 +549,7 @@ export default function Products({
                 </div>
               </div>
 
+              {/* Displays validation feedback for an invalid price range. */}
               {invalidPriceRange && (
                 <p className="rk-market-error" role="alert">
                   Enter a valid price range. Prices must be
@@ -511,7 +559,7 @@ export default function Products({
               )}
             </section>
 
-            {/* Product collection */}
+            {/* Product collection containing the filtered marketplace listings. */}
 
             <section
               className="rk-market-collection"
@@ -525,6 +573,7 @@ export default function Products({
 
                   <h2>Available Products</h2>
 
+                  {/* Displays the number of products matching the active filters. */}
                   {!loading && !error && !invalidPriceRange && (
                     <p role="status">
                       {visibleProducts.length}{' '}
@@ -537,6 +586,7 @@ export default function Products({
                 </div>
               </div>
 
+              {/* Provides feedback while products are being retrieved. */}
               {loading && (
                 <div
                   className="rk-market-message"
@@ -546,6 +596,7 @@ export default function Products({
                 </div>
               )}
 
+              {/* Displays errors encountered during product retrieval. */}
               {error && (
                 <div
                   className="rk-market-error"
@@ -555,15 +606,18 @@ export default function Products({
                 </div>
               )}
 
+              {/* Displays errors related to restaurant favorites operations. */}
               {isRestaurant && favorites.error && (
                 <p className="rk-market-error" role="alert">
                   {favorites.error}
                 </p>
               )}
 
+              {/* Renders product results only when retrieval and validation succeed. */}
               {!loading && !error && !invalidPriceRange && (
                 <>
                   {visibleProducts.length === 0 ? (
+                    // Provides an empty state when no products match the filters.
                     <div className="rk-market-message">
                       <h3>No products found</h3>
 
@@ -582,6 +636,8 @@ export default function Products({
                   ) : (
                     <div className="rk-market-grid">
                       {visibleProducts.map((product) => {
+                        // Prioritizes the cover image, followed by the configured
+                        // image order, without modifying the original image array.
                         const photos = [
                           ...(product.product_images ?? []),
                         ].sort(
@@ -596,7 +652,7 @@ export default function Products({
                             key={product.id}
                             className="rk-market-card"
                           >
-                            {/* Product image section */}
+                            {/* Product image, category, and favorites section. */}
 
                             <div className="rk-market-card-top">
                               <div className="rk-market-card-heading">
@@ -605,6 +661,7 @@ export default function Products({
                                     'Local produce'}
                                 </span>
 
+                                {/* Favorites are available only to restaurant accounts. */}
                                 {isRestaurant && (
                                   <FavoriteButton
                                     productId={product.id}
@@ -613,6 +670,7 @@ export default function Products({
                                 )}
                               </div>
 
+                              {/* Displays the preferred product image or a fallback. */}
                               <div className="rk-market-photo">
                                 {photos[0] ? (
                                   <img
@@ -634,7 +692,7 @@ export default function Products({
                               </div>
                             </div>
 
-                            {/* Curved transition */}
+                            {/* Decorative curved transition between the image and product information. */}
 
                             <svg
                               className="rk-market-wave"
@@ -655,7 +713,7 @@ export default function Products({
                               />
                             </svg>
 
-                            {/* Product information */}
+                            {/* Displays product quality, name, and producer information. */}
 
                             <div className="rk-market-card-body">
                               <span className="rk-market-quality">
@@ -671,6 +729,7 @@ export default function Products({
                                   ?.business_name ?? 'Local farm'}
                               </p>
 
+                              {/* Displays the producer's city when available. */}
                               <div className="rk-market-location">
                                 <LocationIcon />
 
@@ -680,6 +739,7 @@ export default function Products({
                                 </span>
                               </div>
 
+                              {/* Displays the available stock and measurement unit. */}
                               <div className="rk-market-availability">
                                 <span
                                   className="rk-market-stock-dot"
@@ -694,6 +754,7 @@ export default function Products({
                                 </span>
                               </div>
 
+                              {/* Displays the product price and available actions. */}
                               <div className="rk-market-card-footer">
                                 <div className="rk-market-price">
                                   <strong>
@@ -704,14 +765,17 @@ export default function Products({
                                 </div>
 
                                 <div className="rk-market-card-actions">
-                                 {isRestaurant && (
-                                 <ReportListing
-                                  productId={product.id}
-                                  productName={product.name}
-                                   isRestaurant={isRestaurant}
-                                   />
+
+                                  {/* Allows restaurant accounts to report product listings. */}
+                                  {isRestaurant && (
+                                    <ReportListing
+                                      productId={product.id}
+                                      productName={product.name}
+                                      isRestaurant={isRestaurant}
+                                    />
                                   )}
 
+                                  {/* Navigates to the selected product's details page. */}
                                   <button
                                     type="button"
                                     className="rk-market-details-button"

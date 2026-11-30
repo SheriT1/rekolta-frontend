@@ -1,8 +1,9 @@
+import { API_URL } from '../config/api'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './EditProfile.css'
 
-const API_URL = `http://${window.location.hostname}:3000`
+
 
 type ProfileUser = {
   id: string

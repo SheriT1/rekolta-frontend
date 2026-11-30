@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './MyOrders.css'
@@ -65,7 +66,7 @@ type MyOrdersProps = {
   initialFilter?: RestaurantOrderFilter
 }
 
-const API_URL = `http://${window.location.hostname}:3000`
+
 
 const filters: { key: OrderFilter; label: string }[] = [
   { key: 'ALL', label: 'All Orders' },

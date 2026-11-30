@@ -1,10 +1,13 @@
+import { API_URL } from '../config/api'
 
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import './Recommendations.css'
 
-const API_URL = `http://${window.location.hostname}:3000`
+// Uses the current hostname to connect to the backend API.
 
+
+// Represents marketplace products used to populate the recommendation filters.
 type MarketplaceProduct = {
   id: string
   name: string
@@ -15,6 +18,7 @@ type MarketplaceProduct = {
   } | null
 }
 
+// Represents a ranked product returned by the recommendation API.
 type RecommendedProduct = {
   id: string
   name: string
@@ -37,31 +41,38 @@ type RecommendedProduct = {
   }[]
 }
 
+// Defines the available products and product details navigation callback.
 type RecommendationsProps = {
   products: MarketplaceProduct[]
   onViewDetails: (productId: string) => void
 }
 
+// Converts relative image paths into absolute backend URLs.
 function imageUrl(path: string) {
   if (/^https?:\/\//i.test(path)) return path
 
   return `${API_URL}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
+// Provides a recommendation interface for comparing available product offers.
 export default function Recommendations({
   products,
   onViewDetails,
 }: RecommendationsProps) {
+  // Stores the selected recommendation criteria.
   const [categoryId, setCategoryId] = useState('')
   const [productName, setProductName] = useState('')
   const [unit, setUnit] = useState('')
   const [quantity, setQuantity] = useState('')
 
+  // Tracks recommendation results, loading, errors, and search completion.
   const [results, setResults] = useState<RecommendedProduct[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [searched, setSearched] = useState(false)
 
+  // Extracts unique categories from the available marketplace products.
+  // Recalculates the category list only when the products change.
   const categories = useMemo(() => {
     const items = new Map<string, string>()
 
@@ -80,6 +91,8 @@ export default function Recommendations({
     })).sort((a, b) => a.name.localeCompare(b.name))
   }, [products])
 
+  // Retrieves unique product names belonging to the selected category.
+  // Case-insensitive keys prevent duplicate product names.
   const productNames = useMemo(() => {
     const names = new Map<string, string>()
 
@@ -97,6 +110,8 @@ export default function Recommendations({
     )
   }, [products, categoryId])
 
+  // Retrieves the available measurement units for the selected product.
+  // Normalization and a Set prevent duplicate unit options.
   const units = useMemo(() => {
     return Array.from(
       new Set(
@@ -114,12 +129,14 @@ export default function Recommendations({
     ).sort()
   }, [products, categoryId, productName])
 
+  // Removes previous results and feedback when search criteria change.
   function clearResults() {
     setResults([])
     setSearched(false)
     setError('')
   }
 
+  // Restores all recommendation filters to their initial values.
   function resetForm() {
     setCategoryId('')
     setProductName('')
@@ -128,15 +145,19 @@ export default function Recommendations({
     clearResults()
   }
 
+  // Validates the selected criteria and retrieves recommendations.
   async function getRecommendations(event: FormEvent) {
     event.preventDefault()
 
+    // Prevents repeated requests while a search is in progress.
     if (loading) return
 
     clearResults()
 
     const requestedQuantity = Number(quantity)
 
+    // Ensures all required criteria are provided and the quantity
+    // is a finite number within the permitted range.
     if (
       !categoryId ||
       !productName ||
@@ -152,6 +173,7 @@ export default function Recommendations({
     setLoading(true)
 
     try {
+      // Encodes the selected criteria as URL query parameters.
       const params = new URLSearchParams({
         categoryId,
         productName,
@@ -159,6 +181,8 @@ export default function Recommendations({
         quantity: String(requestedQuantity),
       })
 
+      // Requests ranked product recommendations from the backend.
+      // Authentication cookies identify the current restaurant account.
       const response = await fetch(
         `${API_URL}/recommendations?${params.toString()}`,
         {
@@ -169,6 +193,7 @@ export default function Recommendations({
 
       const data = await response.json()
 
+      // Handles backend errors and validation messages.
       if (!response.ok) {
         const message = Array.isArray(data.message)
           ? data.message.join(' ')
@@ -179,25 +204,31 @@ export default function Recommendations({
         )
       }
 
+      // Ensures the API response contains an array of recommendations.
       if (!Array.isArray(data)) {
         throw new Error('Unexpected recommendations response.')
       }
 
+      // Stores the ranked results returned by the backend.
       setResults(data)
       setSearched(true)
     } catch (caughtError) {
+      // Displays the error message when the request fails.
       setError(
         caughtError instanceof Error
           ? caughtError.message
           : 'Unable to load recommendations.'
       )
     } finally {
+      // Restores the form regardless of the request outcome.
       setLoading(false)
     }
   }
 
   return (
     <section className="rk-recommendations">
+
+      {/* Recommendation search form. */}
       <form
         className="rk-market-filters rk-recommendation-form"
         onSubmit={getRecommendations}
@@ -220,8 +251,11 @@ export default function Recommendations({
           quality and distance from your restaurant.
         </p>
 
+        {/* Prevents changes to the search criteria during an API request. */}
         <fieldset disabled={loading}>
           <div className="rk-market-filter-grid">
+
+            {/* Category selection determines the available product names. */}
             <div className="rk-market-field">
               <label htmlFor="recommendation-category">
                 Category
@@ -232,6 +266,7 @@ export default function Recommendations({
                 value={categoryId}
                 required
                 onChange={(event) => {
+                  // Resets dependent filters when the category changes.
                   setCategoryId(event.target.value)
                   setProductName('')
                   setUnit('')
@@ -251,6 +286,7 @@ export default function Recommendations({
               </select>
             </div>
 
+            {/* Displays products belonging to the selected category. */}
             <div className="rk-market-field">
               <label htmlFor="recommendation-product">
                 Product
@@ -262,6 +298,7 @@ export default function Recommendations({
                 disabled={!categoryId}
                 required
                 onChange={(event) => {
+                  // Resets the unit when a different product is selected.
                   setProductName(event.target.value)
                   setUnit('')
                   clearResults()
@@ -277,6 +314,7 @@ export default function Recommendations({
               </select>
             </div>
 
+            {/* Displays measurement units available for the selected product. */}
             <div className="rk-market-field">
               <label htmlFor="recommendation-unit">
                 Unit
@@ -302,6 +340,7 @@ export default function Recommendations({
               </select>
             </div>
 
+            {/* Collects the required quantity with numeric input constraints. */}
             <div className="rk-market-field">
               <label htmlFor="recommendation-quantity">
                 Required quantity
@@ -324,6 +363,7 @@ export default function Recommendations({
             </div>
           </div>
 
+          {/* Submits the selected recommendation criteria. */}
           <div className="rk-recommendation-form-actions">
             <button
               type="submit"
@@ -337,18 +377,21 @@ export default function Recommendations({
         </fieldset>
       </form>
 
+      {/* Displays validation or API error messages. */}
       {error && (
         <p className="rk-market-error" role="alert">
           {error}
         </p>
       )}
 
+      {/* Provides feedback while recommendations are being retrieved. */}
       {loading && (
         <div className="rk-market-message" role="status">
           Finding the best available offers...
         </div>
       )}
 
+      {/* Displays recommendation results after a successful search. */}
       {searched && !loading && (
         <section
           className="rk-market-collection"
@@ -362,6 +405,7 @@ export default function Recommendations({
 
               <h2>Recommended Products</h2>
 
+              {/* Displays the number of matching offers. */}
               <p role="status">
                 {results.length}{' '}
                 {results.length === 1 ? 'offer' : 'offers'} found
@@ -370,6 +414,7 @@ export default function Recommendations({
             </div>
           </div>
 
+          {/* Handles searches that return no eligible product offers. */}
           {results.length === 0 ? (
             <div className="rk-market-message">
               <h3>No matching offers</h3>
@@ -381,14 +426,18 @@ export default function Recommendations({
             </div>
           ) : (
             <>
+              {/* Explains the weights used by the backend recommendation algorithm. */}
               <div className="rk-recommendation-explanation">
                 <span>Price: 40%</span>
                 <span>Quality: 35%</span>
                 <span>Distance: 25%</span>
               </div>
 
+              {/* Renders product offers in the order returned by the backend. */}
               <div className="rk-recommendation-results">
                 {results.map((product) => {
+                  // Prioritizes the cover image, followed by the configured
+                  // image order, without modifying the original image array.
                   const photos = [
                     ...(product.product_images ?? []),
                   ].sort(
@@ -403,6 +452,8 @@ export default function Recommendations({
                       key={product.id}
                       className="rk-recommendation-card"
                     >
+
+                      {/* Displays the preferred product image or a fallback. */}
                       <div className="rk-recommendation-photo">
                         {photos[0] ? (
                           <img
@@ -418,6 +469,7 @@ export default function Recommendations({
                         )}
                       </div>
 
+                      {/* Displays product rank, producer information, and location. */}
                       <div className="rk-recommendation-info">
                         <div className="rk-recommendation-rank">
                           Rank #{product.rank}
@@ -434,6 +486,7 @@ export default function Recommendations({
                             'Location not specified'}
                         </p>
 
+                        {/* Displays the product attributes relevant to comparison. */}
                         <div className="rk-recommendation-facts">
                           <div>
                             <span>Quality</span>
@@ -457,16 +510,19 @@ export default function Recommendations({
                         </div>
                       </div>
 
+                      {/* Displays the recommendation score and offer price. */}
                       <div className="rk-recommendation-offer">
                         <div className="rk-recommendation-score">
                           <span>Recommendation score</span>
 
+                          {/* Converts the normalized score to a 100-point scale. */}
                           <strong>
                             {(product.recommendationScore * 100)
                               .toFixed(1)}
                             /100
                           </strong>
 
+                          {/* Visualizes the original normalized score. */}
                           <progress
                             max={1}
                             value={product.recommendationScore}
@@ -474,6 +530,7 @@ export default function Recommendations({
                           />
                         </div>
 
+                        {/* Formats the product price in euros per measurement unit. */}
                         <div className="rk-market-price">
                           <strong>
                             €{Number(product.price).toFixed(2)}
@@ -484,6 +541,7 @@ export default function Recommendations({
                           </span>
                         </div>
 
+                        {/* Navigates to the selected product's details page. */}
                         <button
                           type="button"
                           className="rk-market-details-button"
@@ -499,6 +557,7 @@ export default function Recommendations({
                 })}
               </div>
 
+              {/* Clarifies the interpretation of distances and recommendation scores. */}
               <p className="rk-recommendation-note">
                 Distances are approximate straight-line distances.
                 Scores are relative to the matching offers and do

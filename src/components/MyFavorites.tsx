@@ -1,8 +1,9 @@
+import { API_URL } from '../config/api'
 import { useMemo, useState } from 'react'
 import { useFavorites, FavoriteButton } from './Favorites'
 import './MyFavorites.css'
 
-const API_URL = `http://${window.location.hostname}:3000`
+
 
 type MyFavoritesProps = {
   onViewDetails: (productId: string) => void
