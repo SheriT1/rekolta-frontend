@@ -1,10 +1,10 @@
+
 import { API_URL } from '../config/api'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './EditProfile.css'
 
-
-
+// Represents the authenticated user's personal information and role.
 type ProfileUser = {
   id: string
   email: string
@@ -12,6 +12,8 @@ type ProfileUser = {
   role: 'PRODUCER' | 'RESTAURANT' | 'ADMIN'
 }
 
+// Represents the combined user and business profile data.
+// Business information varies depending on the user's role.
 type ProfileData = {
   user: ProfileUser
   profile: {
@@ -24,48 +26,66 @@ type ProfileData = {
   }
 }
 
+// Defines navigation and profile update callbacks.
 type Props = {
   onBack: () => void
   onSaved: (user: ProfileUser) => void
 }
 
+// Provides the interface for producers and restaurant representatives
+// to view and update their personal and business information.
 export default function EditProfile({ onBack, onSaved }: Props) {
+  // Stores the retrieved profile information.
   const [data, setData] = useState<ProfileData | null>(null)
+
+  // Stores feedback messages for unsuccessful and successful operations.
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  // Tracks profile retrieval and update operations separately.
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
 
+  // Retrieves the authenticated user's profile when the component mounts.
   useEffect(() => {
     const controller = new AbortController()
 
     async function loadProfile() {
       try {
+        // Sends an authenticated request to retrieve profile information.
         const response = await fetch(`${API_URL}/auth/profile`, {
           credentials: 'include',
           signal: controller.signal,
         })
 
+        // Handles unsuccessful profile retrieval responses.
         if (!response.ok) {
           throw new Error('Unable to load your profile.')
         }
 
+        // Stores the profile information returned by the backend.
         setData(await response.json())
       } catch (err) {
+        // Displays retrieval errors unless the request was aborted.
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : 'Unable to load profile.')
         }
       } finally {
+        // Ends the loading state if the request has not been cancelled.
         if (!controller.signal.aborted) setIsLoading(false)
       }
     }
 
     void loadProfile()
+
+    // Cancels the pending profile request when the component unmounts.
     return () => controller.abort()
   }, [])
 
+  // Determines whether producer-specific fields and labels should be displayed.
   const isProducer = data?.user.role === 'PRODUCER'
 
+  // Generates avatar initials from the first two parts of the user's name.
   const initials = data?.user.fullName
     .trim()
     .split(/\s+/)
@@ -73,19 +93,28 @@ export default function EditProfile({ onBack, onSaved }: Props) {
     .map((name) => name.charAt(0).toUpperCase())
     .join('')
 
+  // Retrieves the appropriate business name for either supported profile type.
   const businessName = data?.profile.business_name ??
     data?.profile.restaurant_name ?? ''
 
+  // Handles profile form validation and submission.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // Prevents the browser's default form submission behavior.
     event.preventDefault()
+
+    // Prevents duplicate submissions and updates without loaded profile data.
     if (isSaving || !data) return
 
+    // Clears feedback from previous submission attempts.
     setError('')
     setSuccess('')
 
+    // Extracts form values and removes leading and trailing whitespace.
     const form = new FormData(event.currentTarget)
     const value = (name: string) => String(form.get(name) ?? '').trim()
 
+    // Constructs the profile update payload.
+    // The farm description is included only for producer accounts.
     const payload = {
       fullName: value('fullName'),
       businessName: value('businessName'),
@@ -95,15 +124,18 @@ export default function EditProfile({ onBack, onSaved }: Props) {
       ...(isProducer ? { description: value('description') } : {}),
     }
 
+    // Validates that all mandatory fields contain non-empty values.
     if (!payload.fullName || !payload.businessName ||
         !payload.phone || !payload.address || !payload.city) {
       setError('Please complete all required fields.')
       return
     }
 
+    // Activates the saving state to disable form controls during submission.
     setIsSaving(true)
 
     try {
+      // Sends an authenticated PATCH request containing the updated profile.
       const response = await fetch(`${API_URL}/auth/profile`, {
         method: 'PATCH',
         credentials: 'include',
@@ -113,6 +145,8 @@ export default function EditProfile({ onBack, onSaved }: Props) {
 
       const result = await response.json()
 
+      // Handles backend validation errors and other unsuccessful responses.
+      // Supports both individual error messages and arrays of messages.
       if (!response.ok) {
         throw new Error(
           Array.isArray(result.message)
@@ -121,12 +155,19 @@ export default function EditProfile({ onBack, onSaved }: Props) {
         )
       }
 
+      // Updates the local profile with the information returned by the backend.
       setData(result)
+
+      // Notifies the parent component about the updated user information.
       onSaved(result.user)
+
+      // Provides confirmation of a successful profile update.
       setSuccess('Profile updated successfully.')
     } catch (err) {
+      // Displays an error if the profile update fails.
       setError(err instanceof Error ? err.message : 'Unable to save profile.')
     } finally {
+      // Restores form interaction after the submission attempt finishes.
       setIsSaving(false)
     }
   }
@@ -135,6 +176,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
     <main className="rk-profile-page">
       <div className="rk-profile-container">
 
+        {/* Page heading and navigation back to the dashboard. */}
         <header className="rk-profile-header">
           <div>
             <span className="rk-profile-eyebrow">YOUR ACCOUNT</span>
@@ -142,6 +184,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
             <p>Manage your personal and business information.</p>
           </div>
 
+          {/* Disables dashboard navigation while a profile update is in progress. */}
           <button
             type="button"
             className="rk-profile-back"
@@ -152,11 +195,16 @@ export default function EditProfile({ onBack, onSaved }: Props) {
           </button>
         </header>
 
+        {/* Displays feedback while the profile is being retrieved. */}
         {isLoading && <p role="status">Loading profile...</p>}
 
+        {/* Renders the profile summary and editing form once data is available. */}
         {data && (
           <>
+            {/* Displays the user's identity and associated business information. */}
             <section className="rk-profile-summary">
+
+              {/* Uses the generated initials as a decorative profile avatar. */}
               <div className="rk-profile-avatar" aria-hidden="true">
                 {initials}
               </div>
@@ -168,6 +216,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                 </p>
               </div>
 
+              {/* Displays role-specific business information and location. */}
               <div className="rk-profile-business">
                 <span className="rk-profile-eyebrow">
                   {isProducer ? 'FARM INFORMATION' : 'RESTAURANT INFORMATION'}
@@ -193,10 +242,12 @@ export default function EditProfile({ onBack, onSaved }: Props) {
               </div>
             </section>
 
+            {/* Profile editing form containing personal and business fields. */}
             <form className="rk-profile-form" onSubmit={handleSubmit}>
 
               <div className="rk-profile-panels">
 
+                {/* Personal information fields are disabled during submission. */}
                 <fieldset
                   className="rk-profile-panel rk-profile-personal"
                   disabled={isSaving}
@@ -205,6 +256,8 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                   <h2 id="personal-heading">Personal Information</h2>
 
                   <div className="rk-profile-grid">
+
+                    {/* Allows the user to update their full name. */}
                     <label>
                       Full Name
                       <input
@@ -216,6 +269,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                       />
                     </label>
 
+                    {/* Displays the account email without allowing modifications. */}
                     <label>
                       Email Address
                       <input
@@ -227,6 +281,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                   </div>
                 </fieldset>
 
+                {/* Business information fields shared by both account types. */}
                 <fieldset
                   className="rk-profile-panel"
                   disabled={isSaving}
@@ -237,6 +292,8 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                   </h2>
 
                   <div className="rk-profile-grid">
+
+                    {/* Displays the appropriate business name label for the user's role. */}
                     <label className="rk-profile-full-width">
                       {isProducer ? 'Farm or Business Name' : 'Restaurant Name'}
                       <input
@@ -248,6 +305,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                       />
                     </label>
 
+                    {/* Allows the user to update their business city. */}
                     <label>
                       City
                       <input
@@ -259,6 +317,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                       />
                     </label>
 
+                    {/* Collects the business contact telephone number. */}
                     <label>
                       Phone Number
                       <input
@@ -271,6 +330,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                       />
                     </label>
 
+                    {/* Collects the business street address. */}
                     <label className="rk-profile-full-width">
                       Address
                       <input
@@ -286,6 +346,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
 
               </div>
 
+              {/* Displays an optional farm description only for producer accounts. */}
               {isProducer && (
                 <fieldset
                   className="rk-profile-description"
@@ -309,14 +370,17 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                 </fieldset>
               )}
 
+              {/* Displays validation or profile update errors. */}
               {error && (
                 <p className="rk-profile-error" role="alert">{error}</p>
               )}
 
+              {/* Displays confirmation after a successful profile update. */}
               {success && (
                 <p className="rk-profile-success" role="status">{success}</p>
               )}
 
+              {/* Provides actions for leaving the form or saving changes. */}
               <div className="rk-profile-actions">
                 <button
                   type="button"
@@ -326,6 +390,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
                   Cancel
                 </button>
 
+                {/* Prevents repeated submissions and displays saving feedback. */}
                 <button type="submit" disabled={isSaving}>
                   {isSaving ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -334,6 +399,7 @@ export default function EditProfile({ onBack, onSaved }: Props) {
           </>
         )}
 
+        {/* Displays retrieval errors when profile data is unavailable. */}
         {!data && error && (
           <p className="rk-profile-error" role="alert">{error}</p>
         )}

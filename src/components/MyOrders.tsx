@@ -3,6 +3,7 @@ import { API_URL } from '../config/api'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './MyOrders.css'
 
+// Defines the supported purchase request lifecycle statuses.
 type OrderStatus =
   | 'SUBMITTED'
   | 'ACCEPTED'
@@ -12,8 +13,10 @@ type OrderStatus =
   | 'CANCELLED'
 
 
+// Defines the available fulfilment methods.
 type FulfilmentMethod = 'PICKUP' | 'DELIVERY'
 
+// Defines the statuses of pickup and delivery negotiations.
 type FulfilmentStatus =
   | 'PENDING'
   | 'COUNTERPROPOSED'
@@ -21,6 +24,7 @@ type FulfilmentStatus =
   | 'DECLINED'
   | 'CANCELLED'
 
+// Stores the original proposal and the producer’s alternative arrangement.
 type FulfilmentArrangement = {
   id: string
   purchase_request_id: string
@@ -39,6 +43,7 @@ type FulfilmentArrangement = {
   status: FulfilmentStatus
 }
 
+// Exposes individual and grouped order filters to other components.
 export type RestaurantOrderFilter =
   | 'ALL'
   | OrderStatus
@@ -47,6 +52,7 @@ export type RestaurantOrderFilter =
 
 type OrderFilter = RestaurantOrderFilter
 
+// Represents the normalized purchase request used by the interface.
 type RestaurantRequest = {
   id: string
   productName: string
@@ -58,8 +64,10 @@ type RestaurantRequest = {
   createdAt?: string
 }
 
+// Represents an API object whose property values have not yet been validated.
 type ApiRecord = Record<string, unknown>
 
+// Defines navigation callbacks and the optional initial order filter.
 type MyOrdersProps = {
   onBack: () => void
   onBrowseProducts: () => void
@@ -68,6 +76,7 @@ type MyOrdersProps = {
 
 
 
+// Defines the visible order filter labels.
 const filters: { key: OrderFilter; label: string }[] = [
   { key: 'ALL', label: 'All Orders' },
   { key: 'SUBMITTED', label: 'Pending' },
@@ -78,6 +87,7 @@ const filters: { key: OrderFilter; label: string }[] = [
   { key: 'REJECTED', label: 'Declined' },
 ]
 
+// Safely converts an unknown value into an object for property access.
 function asRecord(value: unknown): ApiRecord {
   return value !== null &&
     typeof value === 'object' &&
@@ -86,6 +96,7 @@ function asRecord(value: unknown): ApiRecord {
     : {}
 }
 
+// Returns the first non-null property matching the supplied alternative keys.
 function pick(
   record: ApiRecord,
   ...keys: string[]
@@ -101,6 +112,7 @@ function pick(
   return undefined
 }
 
+// Converts string and numeric values to display text.
 function textValue(
   value: unknown,
   fallback = ''
@@ -111,11 +123,13 @@ function textValue(
     : fallback
 }
 
+// Converts numeric API values to finite numbers, defaulting to zero.
 function numericValue(value: unknown): number {
   const result = Number(value)
   return Number.isFinite(result) ? result : 0
 }
 
+// Normalizes API status values and defaults unrecognized statuses to SUBMITTED.
 function normalizeStatus(value: unknown): OrderStatus {
   const status = textValue(value, 'SUBMITTED').toUpperCase()
 
@@ -132,11 +146,13 @@ function normalizeStatus(value: unknown): OrderStatus {
   return 'SUBMITTED'
 }
 
+// Maps purchase request API data into the frontend display model.
 function mapPurchaseRequest(
   value: unknown
 ): RestaurantRequest {
   const request = asRecord(value)
 
+  // Supports alternative names for the nested product relation.
   const product = asRecord(
     pick(
       request,
@@ -147,6 +163,7 @@ function mapPurchaseRequest(
     )
   )
 
+  // Extracts the producer profile from the associated product.
   const producer = asRecord(
     pick(
       product,
@@ -157,6 +174,7 @@ function mapPurchaseRequest(
     )
   )
 
+  // Reads the requested quantity and pricing information.
   const quantity = pick(
     request,
     'requested_quantity',
@@ -181,6 +199,7 @@ function mapPurchaseRequest(
     'totalAmount'
   )
 
+  // Extracts the first associated product image.
   const images = pick(
     product,
     'product_images',
@@ -227,6 +246,7 @@ function mapPurchaseRequest(
       pick(product, 'unit')
     )}`.trim(),
 
+    // Uses the supplied total or calculates it from quantity and unit price.
     totalPrice:
       total !== undefined
         ? numericValue(total)
@@ -238,6 +258,7 @@ function mapPurchaseRequest(
       pick(request, 'created_at', 'createdAt')
     ),
 
+    // Preserves absolute image URLs and resolves relative backend paths.
     image: imagePath
       ? imagePath.startsWith('http') ||
         imagePath.startsWith('data:')
@@ -247,6 +268,7 @@ function mapPurchaseRequest(
   }
 }
 
+// Converts internal order statuses into user-facing labels.
 function statusLabel(status: OrderStatus): string {
   switch (status) {
     case 'SUBMITTED':
@@ -264,10 +286,12 @@ function statusLabel(status: OrderStatus): string {
   }
 }
 
+// Formats monetary values in euros with two decimal places.
 function formatPrice(price: number): string {
   return `€${price.toFixed(2)}`
 }
 
+// Formats valid request dates using British English conventions.
 function formatDate(value?: string): string {
   if (!value) return 'Not available'
 
@@ -284,15 +308,18 @@ function formatDate(value?: string): string {
   })
 }
 
+// Provides the restaurant workspace for managing purchase requests and fulfilment.
 export default function MyOrders({
   onBack,
   onBrowseProducts,
   initialFilter = 'ALL',
 }: MyOrdersProps) {
+  // Stores normalized purchase requests.
   const [requests, setRequests] = useState<
     RestaurantRequest[]
   >([])
 
+  // Tracks retrieval and cancellation feedback.
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [cancelError, setCancelError] = useState('')
@@ -300,6 +327,7 @@ export default function MyOrders({
     string | null
   >(null)
 
+  // Tracks the currently expanded purchase request.
   const [expandedId, setExpandedId] = useState<
     string | null
   >(null)
@@ -316,6 +344,7 @@ export default function MyOrders({
   const [fulfilmentLocation, setFulfilmentLocation] =
     useState('')
 
+  // Caches fulfilment arrangements by purchase request identifier.
   const [arrangements, setArrangements] = useState<
     Record<string, FulfilmentArrangement | null>
   >({})
@@ -326,15 +355,18 @@ export default function MyOrders({
   const [arrangementError, setArrangementError] =
     useState('')
 
+ // Stores the selected status filter and search query.
  const [filter, setFilter] =
   useState<OrderFilter>(initialFilter)
   const [search, setSearch] = useState('')
 
+  // Uses synchronous refs to guard against overlapping mutation operations.
   const cancellingRef = useRef(false)
   const mutationRef = useRef(false)
   const [message, setMessage] = useState('')
   const [success, setSuccess] = useState('')
 
+  // Loads the authenticated restaurant’s purchase requests on mount.
   useEffect(() => {
     const controller = new AbortController()
 
@@ -360,6 +392,7 @@ export default function MyOrders({
         const payload: unknown = await response.json()
         const envelope = asRecord(payload)
 
+        // Supports both a direct array and an enveloped API response.
         const list = Array.isArray(payload)
           ? payload
           : pick(
@@ -376,6 +409,7 @@ export default function MyOrders({
           )
         }
 
+        // Updates the request list only while retrieval remains active.
         if (!controller.signal.aborted) {
           setRequests(list.map(mapPurchaseRequest))
           setError('')
@@ -397,6 +431,7 @@ export default function MyOrders({
 
     void loadRequests()
 
+    // Aborts pending purchase request retrieval on unmount.
     return () => controller.abort()
   }, [])
 
@@ -438,16 +473,19 @@ export default function MyOrders({
         )
       }
 
+      // Treats an empty response body as an absent arrangement.
       const body = await response.text()
 
     const arrangement: FulfilmentArrangement | null =
     body.trim() ? JSON.parse(body) : null
 
+      // Stores the retrieved arrangement for the selected request.
       setArrangements(previous => ({
         ...previous,
         [requestId]: arrangement,
       }))
 
+      // Synchronizes an accepted order with a confirmed arrangement locally.
       if (arrangement?.status === 'CONFIRMED') {
         setRequests(previous => previous.map(request =>
           request.id === requestId && request.status === 'ACCEPTED'
@@ -468,6 +506,7 @@ export default function MyOrders({
       setArrangementLoading(false)
     }
   }
+    // Expands or collapses a request and loads relevant fulfilment details.
     function handleExpandRequest(request: RestaurantRequest) {
     if (arrangementLoading || cancellingId !== null) return
 
@@ -486,22 +525,29 @@ export default function MyOrders({
   }
 }
 
+  // Handles proposal creation, revision, counterproposal decisions, and receipt confirmation.
   async function mutate(requestId: string, action: 'save' | 'accept-counterproposal' | 'decline-counterproposal' | 'complete') {
+    // Prevents concurrent cancellation and fulfilment operations.
     if (mutationRef.current || cancellingRef.current || arrangementLoading) return
     const arrangement = arrangements[requestId]
     const status = requests.find(r => r.id === requestId)?.status
+    // Checks the order and arrangement states before allowing a mutation.
     if (action === 'complete' ? status !== 'ARRANGED' || arrangement?.status !== 'CONFIRMED' : status !== 'ACCEPTED') return
     if (action === 'save' && arrangement !== null && arrangement?.status !== 'DECLINED') return
     if (action !== 'save' && action !== 'complete' && arrangement?.status !== 'COUNTERPROPOSED') return
+    // Requires a date and non-empty location for proposal submission.
     if (action === 'save' && (!preferredDate || !fulfilmentLocation.trim())) {
       setArrangementError('Please provide a date and location.'); return
     }
+    // Requires confirmation for counterproposal decisions and receipt confirmation.
     if (action !== 'save' && !window.confirm(action === 'complete' ? 'Confirm that you have received the products?' : action === 'accept-counterproposal' ? 'Accept the producer’s alternative arrangement?' : 'Decline the alternative arrangement? You can submit a revised proposal.')) return
+    // Locks mutation operations until processing finishes.
     mutationRef.current = true
     setArrangementLoading(true)
     setArrangementError('')
     setSuccess('')
     try {
+      // Builds the proposal payload with method-specific location and optional fields.
       const payload = action === 'save' ? {
         ...(!arrangement ? { purchaseRequestId: requestId } : {}),
         method: fulfilmentMethod, preferredDate,
@@ -509,27 +555,34 @@ export default function MyOrders({
         ...(fulfilmentMethod === 'PICKUP' ? { pickupPoint: fulfilmentLocation.trim() } : { deliveryAddress: fulfilmentLocation.trim() }),
         ...(message.trim() ? { message: message.trim() } : {}),
       } : undefined
+      // Selects the endpoint for creation, revision, negotiation, or completion.
       const url = action === 'complete' ? `/purchase-requests/${encodeURIComponent(requestId)}/complete` : action === 'save' && !arrangement ? '/fulfilment-arrangements' : `/fulfilment-arrangements/${encodeURIComponent(arrangement!.id)}/${action === 'save' ? 'revise' : action}`
       const response = await fetch(API_URL + url, { method: action === 'save' && !arrangement ? 'POST' : 'PATCH', credentials: 'include', ...(payload ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) } : {}) })
+      // Extracts backend error messages from unsuccessful responses.
       if (!response.ok) {
         const data = await response.json().catch(() => null)
         throw new Error(Array.isArray(data?.message) ? data.message.join(' ') : data?.message || `Request failed (HTTP ${response.status}).`)
       }
+      // Closes the proposal form and displays successful mutation feedback.
       setArrangementOrderId(null)
       setSuccess(action === 'complete' ? 'Receipt confirmed. Order completed.' : action === 'accept-counterproposal' ? 'Alternative accepted. Order arranged.' : action === 'decline-counterproposal' ? 'Alternative declined. You can revise your proposal.' : 'Proposal submitted.')
+      // Updates local order status after successful acceptance or receipt confirmation.
       if (action === 'complete' || action === 'accept-counterproposal') {
         setRequests(old => old.map(r => r.id === requestId ? { ...r, status: action === 'complete' ? 'COMPLETED' : 'ARRANGED' } : r))
         setFilter('ALL')
       }
+      // Reloads the arrangement to synchronize the interface with the backend.
       await loadArrangement(requestId)
     } catch (err) {
       setArrangementError(err instanceof Error ? err.message : 'Unable to update arrangement.')
     } finally {
+      // Releases the mutation lock regardless of the outcome.
       mutationRef.current = false
       setArrangementLoading(false)
     }
   }
 
+  // Opens the proposal form and prepopulates existing values for revision.
   function openProposal(requestId: string) {
     const a = arrangements[requestId]
     setArrangementOrderId(requestId)
@@ -541,6 +594,7 @@ export default function MyOrders({
     setArrangementError('')
   }
 
+  // Cancels a purchase request after explicit user confirmation.
   async function handleCancelRequest(requestId: string) {
     if (cancellingRef.current || mutationRef.current || arrangementLoading) return
 
@@ -550,6 +604,7 @@ export default function MyOrders({
 
     if (!confirmed) return
 
+    // Locks cancellation and tracks the affected request.
     cancellingRef.current = true
     setCancellingId(requestId)
     setCancelError('')
@@ -565,6 +620,7 @@ export default function MyOrders({
         }
       )
 
+      // Handles authentication, authorization, invalid state, and missing request errors.
       if (!response.ok) {
         if (response.status === 401) {
           throw new Error(
@@ -593,6 +649,7 @@ export default function MyOrders({
         )
       }
 
+      // Updates the local request status only after successful cancellation.
       setRequests(previousRequests =>
         previousRequests.map(request =>
           request.id === requestId
@@ -607,11 +664,13 @@ export default function MyOrders({
           : 'Unable to cancel the request.'
       )
     } finally {
+      // Releases the cancellation lock.
       cancellingRef.current = false
       setCancellingId(null)
     }
   }
 
+  // Calculates individual and grouped order counts when requests change.
   const counts = useMemo(
     () => ({
       ALL: requests.length,
@@ -644,6 +703,7 @@ export default function MyOrders({
     [requests]
   )
 
+  // Filters requests by status and case-insensitive product or producer name.
   const filteredRequests = useMemo(() => {
     const query = search.trim().toLowerCase()
 
@@ -839,6 +899,7 @@ export default function MyOrders({
                   </span>
                 </button>
 
+                {/* Displays expanded order details and the normal purchase lifecycle. */}
                 {expandedId === request.id && (
                   <div className="my-orders-details">
                     {!['REJECTED','CANCELLED'].includes(request.status) && <ol className="my-orders-lifecycle" aria-label="Order progress">{(['SUBMITTED','ACCEPTED','ARRANGED','COMPLETED'] as const).map((step,i,steps) => { const current = steps.indexOf(request.status as typeof step); return <li key={step} className={i < current ? 'done' : i === current ? 'current' : ''} aria-current={i === current ? 'step' : undefined}><span className="my-orders-step-dot">{i < current ? '✓' : i+1}</span><span>{statusLabel(step)}</span></li> })}</ol>}
@@ -881,6 +942,7 @@ export default function MyOrders({
                     </div>
 
                    
+                    {/* Offers cancellation for submitted requests or eligible accepted requests without confirmed arrangements. */}
                     {(request.status === 'SUBMITTED' ||
                     (request.status === 'ACCEPTED' &&
                       !arrangementLoading &&
@@ -902,6 +964,7 @@ onClick={() =>
 </button>
 )}
 
+{/* Displays fulfilment information for accepted, arranged, and completed orders. */}
 {['ACCEPTED', 'ARRANGED', 'COMPLETED'].includes(request.status) && (
   <>
     <p className="my-orders-status-note accepted">
@@ -916,6 +979,7 @@ onClick={() =>
       <p>Loading arrangement details...</p>
     )}
 
+{/* Provides arrangement retrieval feedback and a retry action. */}
 {arrangementError && arrangementOrderId !== request.id && (
   <div>
     <p
@@ -935,6 +999,7 @@ onClick={() =>
     </button>
   </div>
 )}
+{/* Displays original, alternative, or agreed arrangement details. */}
 {!arrangementLoading && !arrangementError && arrangements[request.id] && (() => {
   const a = arrangements[request.id]!
   const counter = Boolean(a.counter_method && a.counter_preferred_date)
@@ -958,8 +1023,10 @@ onClick={() =>
     {request.status === 'ARRANGED' && a.status === 'CONFIRMED' && <button className="my-orders-arrange-button" onClick={() => void mutate(request.id,'complete')}>Confirm Receipt</button>}
   </div>
 })()}
+{/* Offers proposal creation or revision only when the arrangement state permits it. */}
 {request.status === 'ACCEPTED' && !arrangementLoading && !arrangementError && (arrangements[request.id] === null || arrangements[request.id]?.status === 'DECLINED') && arrangementOrderId !== request.id && <button className="my-orders-arrange-button" disabled={cancellingId !== null} onClick={() => openProposal(request.id)}>{arrangements[request.id] ? 'Revise Proposal' : 'Arrange Pickup / Delivery'}</button>}
 
+{/* Displays the proposal form for new or declined arrangements. */}
 {request.status === 'ACCEPTED' && arrangementOrderId === request.id &&
   (arrangements[request.id] === null || arrangements[request.id]?.status === 'DECLINED') && (
     <div className="my-orders-arrangement-form">
@@ -975,6 +1042,7 @@ onClick={() =>
           Arrangement method
         </label>
 
+        {/* Clears the location when the fulfilment method changes. */}
         <select
           id="fulfilment-method"
           value={fulfilmentMethod}
@@ -993,6 +1061,7 @@ onClick={() =>
           Preferred date
         </label>
 
+        {/* Collects the required preferred date with a minimum date constraint. */}
         <input
           id="fulfilment-date"
           type="date"
@@ -1023,6 +1092,7 @@ onClick={() =>
             : 'Delivery address'}
         </label>
 
+        {/* Collects the method-specific location with a character limit. */}
         <input
           id="fulfilment-location"
           type="text"
@@ -1039,6 +1109,7 @@ onClick={() =>
           }
         />
 
+        {/* Collects an optional message of up to 500 characters. */}
         <label htmlFor="fulfilment-message">Message (optional)</label>
         <textarea id="fulfilment-message" maxLength={500} rows={3} value={message} onChange={event => setMessage(event.target.value)} />
         <button
@@ -1071,6 +1142,7 @@ onClick={() =>
 </>
 )}
 
+                    {/* Displays terminal status feedback for declined and cancelled requests. */}
                     {request.status === 'REJECTED' && (
                       <p className="my-orders-status-note rejected">
                         The producer has declined your request.

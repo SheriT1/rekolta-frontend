@@ -1,11 +1,11 @@
+
 import { API_URL } from '../config/api'
 
 import { useState, type FormEvent, type ChangeEvent } from 'react'
 import './ProductImages.css'
 import './AddProduct.css'
 
-
-
+// Defines the supported product quality levels and their display labels.
 const qualityOptions = [
   { value: 'LOW', label: 'Low' },
   { value: 'STANDARD', label: 'Standard' },
@@ -13,9 +13,12 @@ const qualityOptions = [
   { value: 'PREMIUM', label: 'Premium' },
 ]
 
+// Checks whether a quality value belongs to the supported quality levels.
 const isValidQuality = (value: string | null | undefined) =>
   qualityOptions.some((option) => option.value === value)
 
+// Defines the available agricultural product categories
+// and their corresponding database identifiers.
 const categories = [
   {
     id: '00000000-0000-4000-8000-000000000048',
@@ -39,6 +42,7 @@ const categories = [
   },
 ]
 
+// Represents an uploaded product image and its display order.
 type ProductImage = {
   id: string
   image_url: string
@@ -46,6 +50,8 @@ type ProductImage = {
   sort_order: number
 }
 
+// Represents an existing product that can be edited.
+// Supports both snake_case and camelCase availability properties.
 type EditableProduct = {
   id: string
   name: string
@@ -63,12 +69,14 @@ type EditableProduct = {
   product_images?: ProductImage[]
 }
 
+// Defines navigation callbacks and optional product data for editing.
 type AddProductProps = {
   onBack: () => void
   onProductCreated: () => void
   productToEdit?: EditableProduct
 }
 
+// Defines the structure of the controlled product form.
 type ProductForm = {
   name: string
   categoryId: string
@@ -81,6 +89,7 @@ type ProductForm = {
   availableUntil: string
 }
 
+// Provides default values when creating a new product listing.
 const initialForm: ProductForm = {
   name: '',
   categoryId: '',
@@ -93,6 +102,8 @@ const initialForm: ProductForm = {
   availableUntil: '',
 }
 
+// Extracts the file name from an image URL and shortens long names
+// to keep the image management interface readable.
 const getFileName = (url: string) => {
   const name = url.split('/').pop() || 'Image'
 
@@ -101,16 +112,21 @@ const getFileName = (url: string) => {
     : name
 }
 
+// Provides a shared interface for creating and editing product listings,
+// including product information, pricing, availability, and images.
 export default function AddProduct({
   onBack,
   onProductCreated,
   productToEdit,
 }: AddProductProps) {
+  // Initializes the form with default values for a new product
+  // or existing product information when editing.
   const [form, setForm] = useState<ProductForm>(() => {
     if (!productToEdit) {
       return { ...initialForm }
     }
 
+    // Normalizes existing product values for use in form controls.
     return {
       name: productToEdit.name,
       categoryId: productToEdit.category_id ?? '',
@@ -138,12 +154,20 @@ export default function AddProduct({
     }
   })
 
+  // Tracks the submission state and validation or server errors.
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  // Stores newly selected files and existing images marked for removal.
   const [selectedImages, setSelectedImages] = useState<File[]>([])
   const [removedIds, setRemovedIds] = useState<string[]>([])
+
+  // Retains the saved product identifier so that subsequent attempts
+  // can update the existing listing instead of creating a duplicate.
   const [savedId, setSavedId] = useState(productToEdit?.id)
 
+  // Initializes existing images with the cover image first,
+  // followed by the configured image order.
   const [existingImages, setExistingImages] = useState<ProductImage[]>(
     () =>
       [...(productToEdit?.product_images ?? [])].sort(
@@ -153,13 +177,17 @@ export default function AddProduct({
       )
   )
 
+  // Excludes images that have been marked for deletion.
   const visibleImages = existingImages.filter(
     (image) => !removedIds.includes(image.id)
   )
 
+  // Calculates the combined number of existing and newly selected images.
+  // Each product listing supports a maximum of five images.
   const totalImages = visibleImages.length + selectedImages.length
   const remainingSlots = Math.max(0, 5 - totalImages)
 
+  // Updates an individual form field while preserving all other values.
   const updateField = (
     field: keyof ProductForm,
     value: string
@@ -170,23 +198,27 @@ export default function AddProduct({
     }))
   }
 
+  // Handles image selection and performs client-side file validation.
   const handleImageSelection = (
     event: ChangeEvent<HTMLInputElement>
   ) => {
     const files = Array.from(event.target.files ?? [])
 
+    // Prevents the selection from exceeding the remaining image capacity.
     if (files.length > remainingSlots) {
       setError(`You can add up to ${remainingSlots} more images.`)
       event.target.value = ''
       return
     }
 
+    // Checks supported MIME types and the maximum file size of 5 MB.
     const invalidFile = files.find(
       (file) =>
         !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
         file.size > 5 * 1024 * 1024
     )
 
+    // Rejects the selected batch if any file fails validation.
     if (invalidFile) {
       setError(
         'Images must be JPG, PNG, or WebP and no larger than 5 MB each.'
@@ -195,16 +227,21 @@ export default function AddProduct({
       return
     }
 
+    // Adds valid files to the pending upload collection.
     setSelectedImages((previous) => [...previous, ...files])
+
+    // Resets the file input so that files can be selected again.
     event.target.value = ''
     setError('')
   }
 
+  // Marks an uploaded image for deletion when the product is saved.
   const handleRemoveExistingImage = (imageId: string) => {
     setRemovedIds((previous) => [...previous, imageId])
     setError('')
   }
 
+  // Removes a newly selected file before it is uploaded to the backend.
   const handleRemoveSelectedImage = (index: number) => {
     setSelectedImages((previous) =>
       previous.filter((_, i) => i !== index)
@@ -212,17 +249,22 @@ export default function AddProduct({
     setError('')
   }
 
+  // Validates product information, saves the listing,
+  // and processes pending image changes.
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>
   ) => {
+    // Prevents the browser's default form submission behavior.
     event.preventDefault()
     setError('')
 
+    // Ensures that the selected product quality is supported.
     if (!isValidQuality(form.quality)) {
       setError('Please select a valid product quality.')
       return
     }
 
+    // Ensures that the availability end date is not before the start date.
     if (form.availableUntil < form.availableFrom) {
       setError(
         'The availability end date cannot be before the start date.'
@@ -230,9 +272,12 @@ export default function AddProduct({
       return
     }
 
+    // Converts numeric form values before sending them to the backend.
     const price = Number(form.price)
     const availableQuantity = Number(form.availableQuantity)
 
+    // Requires a positive price and a non-negative available quantity.
+    // Rejects invalid or non-finite numeric values.
     if (
       !Number.isFinite(price) ||
       price <= 0 ||
@@ -243,16 +288,21 @@ export default function AddProduct({
       return
     }
 
+    // Performs a final check of the maximum permitted image count.
     if (totalImages > 5) {
       setError('A product can have a maximum of 5 images.')
       return
     }
 
+    // Activates the submission state while backend operations are running.
     setIsSubmitting(true)
 
     try {
+      // Determines whether to create a new listing or update a saved one.
       const isEditing = Boolean(savedId)
 
+      // Sends a POST request for product creation or a PATCH request
+      // for updating an existing product.
       const response = await fetch(
         isEditing
           ? `${API_URL}/products/${savedId}`
@@ -277,25 +327,30 @@ export default function AddProduct({
         }
       )
 
+      // Handles unsuccessful product creation or update responses.
       if (!response.ok) {
+        // Handles missing or expired authentication sessions.
         if (response.status === 401) {
           throw new Error(
             'Your session has expired. Please log in again.'
           )
         }
 
+        // Handles requests rejected because of insufficient permissions.
         if (response.status === 403) {
           throw new Error(
             'Only producers can manage product listings.'
           )
         }
 
+        // Attempts to retrieve detailed validation errors from the backend.
         const responseData = await response.json().catch(() => null)
 
         let message = isEditing
           ? 'Unable to update the product. Please try again.'
           : 'Unable to create the product. Please try again.'
 
+        // Supports both individual error messages and arrays of messages.
         if (typeof responseData?.message === 'string') {
           message = responseData.message
         } else if (Array.isArray(responseData?.message)) {
@@ -305,13 +360,17 @@ export default function AddProduct({
         throw new Error(message)
       }
 
+      // Retrieves the identifier required for subsequent image operations.
       const productId =
         savedId ?? ((await response.json()) as { id: string }).id
 
+      // Preserves the identifier if an image operation fails
+      // and the user needs to retry saving the product.
       setSavedId(productId)
 
       // Remove images marked for deletion.
       for (const imageId of removedIds) {
+        // Sends an authenticated request to delete an existing image.
         const deleteResponse = await fetch(
           `${API_URL}/products/${productId}/images/${imageId}`,
           {
@@ -320,12 +379,15 @@ export default function AddProduct({
           }
         )
 
+        // Stops further processing if the image cannot be deleted.
         if (!deleteResponse.ok) {
           throw new Error(
             'Unable to remove an image. Please try again.'
           )
         }
 
+        // Updates local image collections after successful deletion.
+        // Completed deletions are removed from the pending operations.
         setExistingImages((previous) =>
           previous.filter((image) => image.id !== imageId)
         )
@@ -337,9 +399,12 @@ export default function AddProduct({
 
       // Upload newly selected images.
       for (const image of selectedImages) {
+        // Packages the selected file as multipart form data.
         const imageData = new FormData()
         imageData.append('image', image)
 
+        // Uploads each image separately to the saved product listing.
+        // The browser automatically generates the multipart content type.
         const uploadResponse = await fetch(
           `${API_URL}/products/${productId}/images`,
           {
@@ -349,6 +414,7 @@ export default function AddProduct({
           }
         )
 
+        // Retrieves an upload error message if the operation fails.
         if (!uploadResponse.ok) {
           const uploadError = await uploadResponse
             .json()
@@ -361,27 +427,34 @@ export default function AddProduct({
           )
         }
 
+        // Retrieves the metadata of the successfully uploaded image.
         const uploadedImage: ProductImage =
           await uploadResponse.json()
 
+        // Adds the uploaded image to the existing image collection.
         setExistingImages((previous) => [
           ...previous,
           uploadedImage,
         ])
 
+        // Removes the successfully uploaded file from pending uploads
+        // so that it does not need to be uploaded again on retry.
         setSelectedImages((previous) =>
           previous.filter((file) => file !== image)
         )
       }
 
+      // Notifies the parent component after all operations succeed.
       onProductCreated()
     } catch (error) {
+      // Displays validation, server, or network-related errors.
       setError(
         error instanceof Error
           ? error.message
           : 'Unable to connect to the server.'
       )
     } finally {
+      // Restores the submission controls after processing finishes.
       setIsSubmitting(false)
     }
   }
@@ -389,6 +462,8 @@ export default function AddProduct({
   return (
     <main className="my-products-page">
       <div className="my-products-container">
+
+        {/* Navigates back to the producer's product management page. */}
         <button
           type="button"
           className="my-products-back"
@@ -398,6 +473,7 @@ export default function AddProduct({
           ← Back to My Products
         </button>
 
+        {/* Displays a heading and description based on the form mode. */}
         <div className="my-products-header">
           <div>
             <span className="my-products-eyebrow">
@@ -416,10 +492,13 @@ export default function AddProduct({
           </div>
         </div>
 
+        {/* Shared form for creating and editing product listings. */}
         <form
           className="add-product-form"
           onSubmit={(event) => void handleSubmit(event)}
         >
+
+          {/* Collects the basic descriptive information of the product. */}
           <div className="add-product-section">
             <h2>Product Information</h2>
 
@@ -442,6 +521,7 @@ export default function AddProduct({
                 />
               </div>
 
+              {/* Allows the producer to select a predefined category. */}
               <div className="add-product-field">
                 <label htmlFor="product-category">
                   Category *
@@ -468,6 +548,7 @@ export default function AddProduct({
                 </select>
               </div>
 
+              {/* Collects an optional description of the agricultural product. */}
               <div className="add-product-field add-product-field--full">
                 <label htmlFor="product-description">
                   Description (optional)
@@ -486,20 +567,25 @@ export default function AddProduct({
             </div>
           </div>
 
+          {/* Image management section for existing and pending images. */}
           <div className="add-product-section rk-image-manager">
             <h2>Product Images</h2>
 
             <p>Manage up to 5 product images.</p>
 
+            {/* Displays the current image count and maximum capacity. */}
             <div className="rk-image-heading">
               <strong>Attached files</strong>
               <span>{totalImages} / 5 images</span>
             </div>
 
+            {/* Displays an empty state when no images are attached. */}
             {totalImages === 0 && (
               <p>No images attached.</p>
             )}
 
+            {/* Displays previously uploaded images that are not
+                currently marked for deletion. */}
             {visibleImages.map((image, index) => (
               <div
                 className="rk-image-file"
@@ -526,6 +612,8 @@ export default function AddProduct({
                   </svg>
                 </span>
 
+                {/* Displays the file name and identifies the first
+                    visible image as the cover image. */}
                 <div className="rk-image-info">
                   <strong title={image.image_url}>
                     {getFileName(image.image_url)}
@@ -537,6 +625,7 @@ export default function AddProduct({
                   </small>
                 </div>
 
+                {/* Marks the existing image for removal on save. */}
                 <button
                   type="button"
                   className="rk-image-remove"
@@ -554,6 +643,7 @@ export default function AddProduct({
               </div>
             ))}
 
+            {/* Displays newly selected files awaiting upload. */}
             {selectedImages.map((file, index) => (
               <div
                 className="rk-image-file"
@@ -580,6 +670,8 @@ export default function AddProduct({
                   </svg>
                 </span>
 
+                {/* Identifies the first pending image as the cover image
+                    when no existing images remain visible. */}
                 <div className="rk-image-info">
                   <strong title={file.name}>
                     {file.name}
@@ -593,6 +685,7 @@ export default function AddProduct({
                   </small>
                 </div>
 
+                {/* Removes the selected file before uploading it. */}
                 <button
                   type="button"
                   className="rk-image-remove"
@@ -608,6 +701,8 @@ export default function AddProduct({
               </div>
             ))}
 
+            {/* Allows pending image deletions to be undone,
+                provided that restoring them does not exceed the limit. */}
             {removedIds.length > 0 && (
               <p>
                 {removedIds.length} image(s) marked for removal.{' '}
@@ -626,6 +721,9 @@ export default function AddProduct({
               </p>
             )}
 
+            {/* Accepts multiple supported image files.
+                Selection is disabled when no image slots remain
+                or a submission is in progress. */}
             <input
               className="rk-image-input"
               id="product-images"
@@ -636,6 +734,7 @@ export default function AddProduct({
               disabled={isSubmitting || remainingSlots === 0}
             />
 
+            {/* Provides a styled label for opening the file selector. */}
             <label
               className={`rk-image-upload${
                 isSubmitting || remainingSlots === 0
@@ -663,6 +762,7 @@ export default function AddProduct({
               Upload Images
             </label>
 
+            {/* Communicates file restrictions and remaining image capacity. */}
             <p>JPG, PNG or WebP - Max 5 MB per file.</p>
 
             <p>
@@ -671,15 +771,19 @@ export default function AddProduct({
               available.
             </p>
 
+            {/* Explains when pending image changes are processed. */}
             {productToEdit && (
               <p>Image changes are applied when you save.</p>
             )}
           </div>
 
+          {/* Collects pricing, measurement unit, quantity, and quality. */}
           <div className="add-product-section">
             <h2>Pricing and Quantity</h2>
 
             <div className="add-product-grid">
+
+              {/* Requires a positive price with increments of 0.01. */}
               <div className="add-product-field">
                 <label htmlFor="product-price">
                   Price per Unit *
@@ -699,6 +803,7 @@ export default function AddProduct({
                 />
               </div>
 
+              {/* Defines the measurement unit used for price and quantity. */}
               <div className="add-product-field">
                 <label htmlFor="product-unit">
                   Unit *
@@ -721,6 +826,8 @@ export default function AddProduct({
                 </select>
               </div>
 
+              {/* Collects the available stock quantity.
+                  Zero is permitted to represent an out-of-stock product. */}
               <div className="add-product-field">
                 <label htmlFor="product-quantity">
                   Available Quantity *
@@ -743,6 +850,7 @@ export default function AddProduct({
                 />
               </div>
 
+              {/* Allows selection from the supported quality levels. */}
               <div className="add-product-field">
                 <label htmlFor="product-quality">
                   Quality *
@@ -770,6 +878,8 @@ export default function AddProduct({
                   ))}
                 </select>
 
+                {/* Informs the producer when an existing quality value
+                    is no longer among the supported quality levels. */}
                 {productToEdit?.quality &&
                   !isValidQuality(productToEdit.quality) && (
                     <p>
@@ -781,6 +891,7 @@ export default function AddProduct({
             </div>
           </div>
 
+          {/* Defines the period during which the product is available. */}
           <div className="add-product-section">
             <h2>Product Availability</h2>
 
@@ -790,6 +901,8 @@ export default function AddProduct({
             </p>
 
             <div className="add-product-grid">
+
+              {/* Collects the starting date of product availability. */}
               <div className="add-product-field">
                 <label htmlFor="product-available-from">
                   Available From *
@@ -809,6 +922,8 @@ export default function AddProduct({
                 />
               </div>
 
+              {/* Collects the availability end date and prevents
+                  selecting a date earlier than the chosen start date. */}
               <div className="add-product-field">
                 <label htmlFor="product-available-until">
                   Available Until *
@@ -831,12 +946,14 @@ export default function AddProduct({
             </div>
           </div>
 
+          {/* Displays validation errors and unsuccessful backend operations. */}
           {error && (
             <p className="my-products-error" role="alert">
               {error}
             </p>
           )}
 
+          {/* Provides actions for leaving the form or saving the product. */}
           <div className="add-product-actions">
             <button
               type="button"
@@ -847,6 +964,8 @@ export default function AddProduct({
               Cancel
             </button>
 
+            {/* Displays the appropriate action label based on the form mode
+                and disables submission while processing is in progress. */}
             <button
               type="submit"
               className="my-products-add-button"

@@ -1,32 +1,39 @@
+
 import { API_URL } from '../config/api'
 import { useMemo, useState } from 'react'
 import { useFavorites, FavoriteButton } from './Favorites'
 import './MyFavorites.css'
 
-
-
+// Defines the navigation callbacks used by the favorites page.
 type MyFavoritesProps = {
   onViewDetails: (productId: string) => void
   onBack: () => void
   onBrowse: () => void
 }
 
+// Converts relative product image paths into absolute backend URLs.
 function imageUrl(path: string) {
   if (/^https?:\/\//i.test(path)) return path
 
   return `${API_URL}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
+// Provides the restaurant interface for viewing, searching,
+// and managing saved agricultural products.
 export default function MyFavorites({
   onViewDetails,
   onBack,
   onBrowse,
 }: MyFavoritesProps) {
+  // Initializes favorites functionality and stores the search query.
   const favorites = useFavorites(true)
   const [search, setSearch] = useState('')
 
+  // Retrieves the saved products from the favorites hook.
   const products = favorites.products
 
+  // Counts the unique categories represented in the saved collection.
+  // Missing category names are excluded from the calculation.
   const categoryCount = useMemo(
     () =>
       new Set(
@@ -37,11 +44,16 @@ export default function MyFavorites({
     [products]
   )
 
+  // Filters saved products according to the current search query.
+  // Results are recalculated when the products or search query change.
   const visibleProducts = useMemo(() => {
+    // Normalizes the search query for case-insensitive matching.
     const query = search.trim().toLowerCase()
 
+    // Returns the complete collection when no search query is entered.
     if (!query) return products
 
+    // Searches across product information and associated producer details.
     return products.filter((product) =>
       [
         product.name,
@@ -59,6 +71,7 @@ export default function MyFavorites({
     <main className="rk-my-favorites">
       <div className="rk-mf-container">
 
+        {/* Navigates back to the restaurant dashboard. */}
         <button
           type="button"
           className="rk-mf-back"
@@ -69,7 +82,7 @@ export default function MyFavorites({
 
         <div className="rk-mf-layout">
 
-          {/* Collection overview */}
+          {/* Collection overview and saved product statistics. */}
           <aside className="rk-mf-overview">
             <span className="rk-mf-eyebrow">
               Your collection
@@ -87,6 +100,7 @@ export default function MyFavorites({
 
             <div className="rk-mf-divider" />
 
+            {/* Displays the number of saved products and unique categories. */}
             <div className="rk-mf-statistics">
               <span className="rk-mf-count">
                 {favorites.loading
@@ -106,6 +120,7 @@ export default function MyFavorites({
               </div>
             </div>
 
+            {/* Allows the restaurant to return to the marketplace. */}
             <button
               type="button"
               className="rk-mf-browse"
@@ -116,11 +131,12 @@ export default function MyFavorites({
             </button>
           </aside>
 
-          {/* Saved products */}
+          {/* Main section containing the saved product collection. */}
           <section className="rk-mf-content">
             <div className="rk-mf-heading">
               <h2>Saved Products</h2>
 
+              {/* Displays the number of products matching the search query. */}
               {!favorites.loading && (
                 <span className="rk-mf-result-count">
                   {visibleProducts.length}{' '}
@@ -129,6 +145,7 @@ export default function MyFavorites({
               )}
             </div>
 
+            {/* Provides client-side search functionality for saved products. */}
             <div className="rk-mf-search">
               <svg
                 width="20"
@@ -157,18 +174,21 @@ export default function MyFavorites({
 
             <div className="rk-mf-content-divider" />
 
+            {/* Displays feedback while saved products are being retrieved. */}
             {favorites.loading && (
               <p className="rk-mf-message" role="status">
                 Loading your favorites...
               </p>
             )}
 
+            {/* Displays errors encountered during favorites operations. */}
             {favorites.error && (
               <p className="rk-mf-error" role="alert">
                 {favorites.error}
               </p>
             )}
 
+            {/* Provides an empty state when no products have been saved. */}
             {!favorites.loading &&
               !favorites.error &&
               products.length === 0 && (
@@ -204,6 +224,8 @@ export default function MyFavorites({
                 </div>
               )}
 
+            {/* Displays a separate empty state when no saved products
+                match the current search query. */}
             {!favorites.loading &&
               products.length > 0 &&
               visibleProducts.length === 0 && (
@@ -224,9 +246,12 @@ export default function MyFavorites({
                 </div>
               )}
 
+            {/* Renders the saved products matching the search query. */}
             {!favorites.loading && (
               <div className="rk-mf-products">
                 {visibleProducts.map((product) => {
+                  // Prioritizes the cover image, followed by the configured
+                  // image order, without modifying the original image array.
                   const photos = [
                     ...(product.product_images ?? []),
                   ].sort(
@@ -236,21 +261,29 @@ export default function MyFavorites({
                       a.sort_order - b.sort_order
                   )
 
+                  // Converts the available quantity into a numeric value.
                   const quantity = Number(
                     product.available_quantity
                   )
 
+                  // Extracts the current UTC date and normalizes product
+                  // availability dates to YYYY-MM-DD format.
                   const today = new Date().toISOString().slice(0, 10)
                   const availableFrom = product.available_from.slice(0, 10)
                   const availableUntil = product.available_until.slice(0, 10)
 
+                  // Determines whether the product has expired,
+                  // is not yet available, or has no remaining stock.
                   const isExpired = availableUntil < today
                   const isUpcoming = availableFrom > today
                   const isOutOfStock = quantity <= 0
 
+                  // Combines the conditions that prevent product availability.
                   const isUnavailable =
                     isExpired || isUpcoming || isOutOfStock
 
+                  // Assigns the availability status in order of priority:
+                  // expired, upcoming, and out of stock.
                   const availabilityStatus = isExpired
                     ? 'Expired'
                     : isUpcoming
@@ -259,6 +292,7 @@ export default function MyFavorites({
                         ? 'Out of stock'
                         : null
 
+                  // Selects the CSS modifier for the availability status.
                   const statusClass = isExpired
                     ? 'expired'
                     : isUpcoming
@@ -270,6 +304,7 @@ export default function MyFavorites({
                       key={product.id}
                       className="rk-mf-product"
                     >
+                      {/* Displays the preferred product image or a fallback. */}
                       <div className="rk-mf-product-image">
                         {photos[0] ? (
                           <img
@@ -288,6 +323,8 @@ export default function MyFavorites({
                         )}
                       </div>
 
+                      {/* Displays the saved product's category,
+                          name, producer, and availability information. */}
                       <div className="rk-mf-product-info">
                         <span className="rk-mf-category">
                           {product.categories?.name ??
@@ -296,6 +333,7 @@ export default function MyFavorites({
 
                         <h3>{product.name}</h3>
 
+                        {/* Displays a status badge for unavailable products. */}
                         {availabilityStatus && (
                           <span
                             className={`rk-mf-status rk-mf-status--${statusClass}`}
@@ -304,6 +342,7 @@ export default function MyFavorites({
                           </span>
                         )}
 
+                        {/* Displays the producer's business name and city. */}
                         <p className="rk-mf-producer">
                           {product.producer_profiles
                             ?.business_name ?? 'Local farm'}
@@ -313,6 +352,9 @@ export default function MyFavorites({
                             : ''}
                         </p>
 
+                        {/* Displays the reason for unavailability or the
+                            remaining quantity when the product is available.
+                            Availability dates are formatted as DD/MM/YYYY. */}
                         <p
                           className={`rk-mf-availability ${
                             isUnavailable
@@ -330,7 +372,11 @@ export default function MyFavorites({
                         </p>
                       </div>
 
+                      {/* Displays the product price and available actions. */}
                       <div className="rk-mf-product-actions">
+
+                        {/* Allows the restaurant to remove a saved product
+                            from its favorites collection. */}
                         <div className="rk-mf-heart">
                           <FavoriteButton
                             productId={product.id}
@@ -338,11 +384,14 @@ export default function MyFavorites({
                           />
                         </div>
 
+                        {/* Formats the price in euros per measurement unit. */}
                         <div className="rk-mf-price">
                           €{Number(product.price).toFixed(2)}
                           <span>/{product.unit}</span>
                         </div>
 
+                        {/* Opens the product details page only when the
+                            saved product is currently available. */}
                         <button
                           type="button"
                           className="rk-mf-details"
